@@ -113,6 +113,37 @@ test("dependencies link to their designs and dependents link back", async ({ pag
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Checkpoints between graph steps");
 });
 
+test("contents and metadata stay together while reading an RFP", async ({ page, isMobile }) => {
+  await open(page, messages);
+  const sidebar = page.getByRole("complementary", { name: "RFP sidebar" });
+  const metadata = page.getByRole("region", { name: "RFP metadata" });
+  if (isMobile) {
+    await expect(sidebar.locator("summary")).toHaveText("Contents");
+    await expect(sidebar.locator("summary")).toBeVisible();
+    await expect(sidebar.getByRole("region", { name: "RFP metadata" })).toHaveCount(0);
+    await metadata.scrollIntoViewIfNeeded();
+    await expect(metadata).toBeInViewport();
+    return;
+  }
+
+  await page.setViewportSize({ width: 1024, height: 620 });
+  const contents = sidebar.getByRole("heading", { name: "Contents" });
+  const top = (element: typeof sidebar) => element.evaluate(el => el.getBoundingClientRect().top);
+  await sidebar.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top + 100));
+  const contentsTop = await top(contents);
+  const metadataTop = await top(metadata);
+  await page.evaluate(() => window.scrollBy(0, 240));
+  expect(await top(contents)).toBeCloseTo(contentsTop, 0);
+  expect(await top(metadata)).toBeCloseTo(metadataTop, 0);
+
+  await sidebar.evaluate(el => el.scrollBy(0, 120));
+  expect(await top(contents)).toBeCloseTo(contentsTop - 120, 0);
+  expect(await top(metadata)).toBeCloseTo(metadataTop - 120, 0);
+  const citation = sidebar.getByRole("heading", { name: "Cite this RFP" });
+  await citation.scrollIntoViewIfNeeded();
+  await expect(citation).toBeInViewport();
+});
+
 test("reference and legacy URLs redirect directly and preserve a section filter", async ({ request }) => {
   for (const ref of ["thinkgraph-0001", "thinkgraph-0001-typed-messages"]) {
     const res = await request.get("/rfps/" + ref + "?on=message-boundary", { maxRedirects: 0 });

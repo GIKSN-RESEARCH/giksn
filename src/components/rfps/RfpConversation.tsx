@@ -9,15 +9,9 @@ import { CommentThread } from "../CommentThread";
 
 type Props = { comments: Comment[]; endpoint: string; anchors: ReplyAnchor[] };
 
-export function RfpConversation(props: Props) {
+export function RfpConversation({ comments, endpoint, anchors }: Props) {
   const on = useSearchParams().get("on");
   const path = usePathname();
-  return <RfpConversationView {...props} on={on} path={path} />;
-}
-
-export function RfpConversationView({ comments, endpoint, anchors, on, path }: Props & {
-  on?: string | null; path?: string;
-}) {
   const selected = anchors.find(a => a.id === on);
   const visible = on ? repliesOnAnchor(comments, on) : comments;
   const count = countComments(visible);

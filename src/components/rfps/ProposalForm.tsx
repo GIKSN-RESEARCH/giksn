@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const fields = [
   ["title", "Proposal title"], ["author", "Your name or handle"], ["availability", "Past work and time available per week"],
@@ -11,8 +10,14 @@ const fields = [
 export function ProposalForm({ slug }: { slug: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [sent, setSent] = useState(false);
-  const router = useRouter();
+  const [confirmationHref, setConfirmationHref] = useState("");
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("proposal-")) return;
+    const target = document.getElementById(id);
+    target?.querySelector("summary")?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+  }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
@@ -30,13 +35,16 @@ export function ProposalForm({ slug }: { slug: string }) {
           [issue.path?.join("."), issue.message].filter(Boolean).join(" · ")).join("\n");
         throw new Error(detail || failure.error || "Your proposal could not be submitted.");
       }
-      setSent(true);
-      router.refresh();
+      const { proposal } = await res.json();
+      const target = "#proposal-" + encodeURIComponent(proposal.id);
+      setConfirmationHref(target);
+      window.history.replaceState(window.history.state, "", target);
+      window.location.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your proposal could not be submitted.");
     } finally { setSaving(false); }
   }
-  if (sent) return <p role="status" className="my-5 border-l-2 border-accent pl-3">Proposal received. <a className="link-underline" href="#proposals">View proposals ↓</a></p>;
+  if (confirmationHref) return <p role="status" className="my-5 border-l-2 border-accent pl-3">Proposal received. <a className="link-underline" href={confirmationHref}>View your proposal ↓</a></p>;
   return <details className="mt-5">
     <summary className="inline-flex min-h-11 cursor-pointer list-none items-center justify-center bg-accent-deep px-5 font-mono text-[11px] uppercase tracking-[0.14em] !text-paper hover:bg-ink">Start a proposal →</summary>
     <form onSubmit={submit} aria-label="Build proposal" className="mt-5 border border-rule p-4 sm:p-6">

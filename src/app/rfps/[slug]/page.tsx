@@ -18,12 +18,9 @@ import { RfpNotice } from "@/components/rfps/RfpNotice";
 import { RfpRail } from "@/components/rfps/RfpRail";
 import { HowToRespond, Proposals } from "@/components/rfps/RfpProposals";
 
-export const revalidate = 3600;
+// Public reads must honor the current revision and visibility after an editor saves.
+export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
-
-export async function generateStaticParams() {
-  return (await getRfps()).map(({ slug }) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const rfp = await getRfp((await params).slug);
@@ -114,7 +111,7 @@ export default async function RfpPage({ params, searchParams }: Props) {
           <RfpNotice rfp={rfp} buildAnchor={build?.id} />
         </header>
         <div className="mt-8 grid min-w-0 gap-6 lg:mt-14 lg:grid-cols-[minmax(210px,300px)_minmax(0,860px)] lg:gap-x-[clamp(32px,5vw,72px)]">
-          <aside className="min-w-0">
+          <aside aria-label="RFP sidebar" className="min-w-0 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:self-start lg:overflow-y-auto">
             <RfpToc headings={parsed.headings} proposalCount={rfp.proposalCount} replies={replies} showProposals={showProposals} />
             <div className="mt-10 hidden lg:block">{metadata}</div>
           </aside>

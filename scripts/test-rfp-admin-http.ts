@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import test from "node:test";
 import postgres from "postgres";
 import { hashPassword } from "../src/lib/password";
+import { RFP_PAGE_SIZE } from "../src/lib/rfps/listing";
 import type { AdminRfp } from "../src/db/rfps";
 
 function localUrl(value: string | undefined, name: string) {
@@ -93,12 +94,24 @@ test("admin RFP lifecycle protects drafts, updates public pages and preserves di
   const comment = { author: "Test reader", handle: "test", body: "Please clarify the proposed interface." };
   const reply = () => request("/api" + path + "/comments", "POST", comment);
 
+  async function assertListingVisibility(listed: boolean) {
+    const [{ total }] = await db<{ total: number }[]>`select count(*)::int as total from rfps where listed`;
+    // Check the former last page as well when hiding a row removes an entire page.
+    const pages = Math.max(1, Math.ceil((total + (listed ? 0 : 1)) / RFP_PAGE_SIZE));
+    let appearances = 0;
+    for (let page = 1; page <= pages; page++) {
+      const listing = await request(page === 1 ? "/rfps" : "/rfps?page=" + page);
+      assert.equal(listing.status, 200);
+      if ((await listing.text()).includes('href="' + path + '"')) appearances++;
+    }
+    assert.equal(appearances, listed ? 1 : 0, "Public listing pages containing the RFP");
+  }
+
   async function assertPublic(listed: boolean) {
-    const [listing, sitemap, detail, graphic] = await Promise.all([
-      fetch(origin + "/rfps"), fetch(origin + "/sitemap.xml"), fetch(origin + path), fetch(origin + image),
+    await assertListingVisibility(listed);
+    const [sitemap, detail, graphic] = await Promise.all([
+      fetch(origin + "/sitemap.xml"), fetch(origin + path), fetch(origin + image),
     ]);
-    assert.equal(listing.status, 200);
-    assert.equal((await listing.text()).includes(title), listed, "Listing visibility");
     assert.equal(sitemap.status, 200);
     assert.equal((await sitemap.text()).includes(path + "</loc>"), listed, "Sitemap visibility");
     const html = await detail.text();

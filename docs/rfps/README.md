@@ -2,6 +2,8 @@
 
 Sign in at `/admin`, open **RFPs** and choose **Add RFP**. Enter the project, reference number and URL slug. Saving privately lets you preview the design. Publishing adds it to the public index and sitemap. The short URL and reference both work after later edits. Unpublishing preserves replies and build proposals.
 
+For an existing RFP, choose **Edit** in its row. Use **Hide RFP** to take it off the public site or **Show RFP** to publish it again. Private entries stay in the dashboard.
+
 Use **Draft**, **Open for proposals**, **Final comment**, **Accepted** or **Closed** to describe the review stage. The starter designation labels early drafts for discussion. Add an area, build estimate and comma-separated skills to help readers find work. Opening and closing dates are optional and inclusive, using UTC. The site accepts build proposals only for a published RFP during its open window.
 
 ## Writing the design

@@ -1,9 +1,8 @@
-import { Suspense } from "react";
 import { countComments, type Comment } from "@/lib/papers";
 import type { ReplyAnchor } from "@/lib/rfps/body";
 import { CommentForm } from "./CommentForm";
 import { CommentThread } from "./CommentThread";
-import { RfpConversation, RfpConversationView } from "./rfps/RfpConversation";
+import { RfpConversation } from "./rfps/RfpConversation";
 
 export function Conversation({
   comments,
@@ -17,10 +16,7 @@ export function Conversation({
   note?: string;
 }) {
   if (anchors) {
-    const props = { comments, endpoint, anchors };
-    return <Suspense fallback={<RfpConversationView {...props} />}>
-      <RfpConversation {...props} />
-    </Suspense>;
+    return <RfpConversation comments={comments} endpoint={endpoint} anchors={anchors} />;
   }
   const count = countComments(comments);
   return (
