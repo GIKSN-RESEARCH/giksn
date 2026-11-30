@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
+import { EditorialSelect } from "@/components/EditorialSelect";
 import { RFP_SORTS, listingHref, statusParam, type RfpFilters } from "@/lib/rfps/listing";
 import { RFP_PROJECTS, RFP_STATUSES } from "@/lib/rfps/types";
 
@@ -23,13 +24,17 @@ export function RfpListFilters({ filters }: { filters: RfpFilters }) {
   return <>
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><div className="kicker">The list</div><h2 className="headline mt-2 text-[1.75rem] sm:text-[2rem]">All RFPs</h2></div>
-      <label className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-        Sorted by
-        <select aria-label="Sort RFPs" value={selection.sort} onChange={(e) => choose({ sort: e.target.value as RfpFilters["sort"] })}
-          className="min-h-11 cursor-pointer border border-rule bg-paper px-2 font-mono text-[11px] uppercase tracking-[0.1em] text-ink focus:border-accent">
-          {RFP_SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
-      </label>
+      <div className="flex max-w-full items-center gap-3">
+        <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">Sorted by</span>
+        <div className="w-52 min-w-0">
+          <EditorialSelect
+            ariaLabel="Sort RFPs"
+            value={selection.sort}
+            options={RFP_SORTS}
+            onChange={(sort) => choose({ sort })}
+          />
+        </div>
+      </div>
     </div>
     <div className="mt-6 space-y-3 border border-rule p-4 sm:p-5">
       {groups.map(({ key, label, options }) => <div key={key} role="group" aria-label={label} className="grid gap-2 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-3">

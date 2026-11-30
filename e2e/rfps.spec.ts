@@ -51,10 +51,23 @@ test("filters and sorting retain their state across navigation", async ({ page }
   await expect(count).toHaveText("Showing 0 RFPs");
   await expect(rows).toHaveCount(0);
 
-  await listing.getByLabel("Sort RFPs").selectOption("updated");
+  const sort = listing.getByRole("combobox", { name: "Sort RFPs" });
+  await sort.click();
+  await expect(listing.getByRole("option", { name: "Closing date", selected: true })).toBeVisible();
+  await expectFitsViewport(page);
+  await listing.getByRole("option", { name: "Number", exact: true }).click();
+  await expect(page).toHaveURL(/project=thinkgraph&status=accepted&sort=number/);
+  await sort.press("ArrowDown");
+  await sort.press("ArrowUp");
+  await sort.press("Escape");
+  await expect(sort).toHaveAttribute("aria-expanded", "false");
+  await expect(sort).toBeFocused();
+  await expect(sort).toHaveText(/Number/i);
+  await sort.press("End");
+  await sort.press("Enter");
   await expect(page).toHaveURL(/project=thinkgraph&status=accepted&sort=updated/);
   await page.reload();
-  await expect(listing.getByLabel("Sort RFPs")).toHaveValue("updated");
+  await expect(sort).toHaveText(/Recently updated/i);
   await listing.getByRole("link", { name: "Clear filters" }).click();
   await expect(cpu).toBeVisible();
   await expectCountMatchesRows();
