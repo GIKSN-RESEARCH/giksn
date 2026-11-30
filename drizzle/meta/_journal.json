@@ -113,6 +113,20 @@
       "when": 1796040000002,
       "tag": "0015_rfp_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796040000003,
+      "tag": "0016_rfp_publication",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796040000004,
+      "tag": "0017_rfp_reply_anchors",
+      "breakpoints": true
     }
   ]
 }

@@ -10,9 +10,9 @@ import postgres from "postgres";
 import { admins, comments, news, papers, products, programs, rfps } from "../src/db/schema";
 import { kindSchema, productStatusSchema } from "../src/lib/validators";
 import { kindLabel } from "../src/lib/papers";
-import { addComment, getPaperBySlug, getRfpDiscussion, getRfpReplyCounts, InvalidReplyError } from "../src/db/queries";
+import { addComment, getPaperBySlug, getRfpAnchorCounts, getRfpDiscussion, getRfpReplyCounts, InvalidReplyError } from "../src/db/queries";
 
-import { createRfp, getRfp, getRfps, listAdminRfps, updateRfp } from "../src/db/rfps";
+import { createRfp, getRfp, getRfps, listAdminRfps, listOffersForReview, reviewOffer, submitOffer, updateRfp } from "../src/db/rfps";
 
 const execFileAsync = promisify(execFile);
 
@@ -96,8 +96,9 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
     await t.test("RFP and paper conversations remain isolated and retain nested replies", async () => {
       const subject = { rfpSlug: paper.slug }; // deliberately shares a slug with a paper
       const input = { author: "Test", handle: "test", body: "Discuss the proposal." };
-      const root = await addComment(subject, input);
-      const reply = await addComment(subject, { ...input, parentId: root.id });
+      const root = await addComment(subject, { ...input, anchor: "message-boundary" });
+      const reply = await addComment({ rfpSlug: "typed-messages" }, { ...input, parentId: root.id, anchor: "respond" });
+      assert.equal(reply.rfpSlug, root.rfpSlug, "Public and legacy URLs share one thread.");
       const other = { rfpSlug: "inference-0001-cpu-forward-pass" };
       await addComment(other, input);
       await assert.rejects(addComment(other, { ...input, parentId: root.id }), InvalidReplyError);
@@ -110,7 +111,24 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       const unchanged = await getPaperBySlug(paper.category, paper.slug);
       assert.deepEqual(unchanged?.discussion.map(c => c.id), [paperReply.id]);
       assert.equal(unchanged?.updated, paper.updated.toISOString());
-      assert.deepEqual(await getRfpReplyCounts(), { [paper.slug]: 2, [other.rfpSlug]: 1 });
+      assert.deepEqual(await getRfpReplyCounts(), { "typed-messages": 2, "cpu-forward-pass": 1 });
+      assert.deepEqual(await getRfpAnchorCounts("typed-messages"), { "message-boundary": 1, respond: 1 });
+      assert.equal(discussion[0].anchor, "message-boundary");
+      assert.equal(discussion[0].replies?.[0].anchor, "respond");
+      await assert.rejects(addComment(subject, { ...input, anchor: "absent-section" }), InvalidReplyError);
+      await assert.rejects(addComment(subject, { ...input, anchor: "q999" }), InvalidReplyError);
+      await assert.rejects(addComment(subject, { ...input, anchor: "proposal-00000000-0000-4000-8000-000000000000" }), InvalidReplyError);
+      const [offer] = await client`insert into rfp_proposals (rfp_slug, title, author, availability, scope, approach, milestones, verification)
+        values (${subject.rfpSlug}, 'Verification', 'Reader', 'Weekends', 'Tests', 'Examples', 'First test', 'Review')
+        returning id`;
+      const proposalAnchor = "proposal-" + offer.id;
+      await assert.rejects(addComment(other, { ...input, anchor: proposalAnchor }), InvalidReplyError);
+      await addComment(subject, { ...input, anchor: proposalAnchor });
+      assert.equal((await getRfpAnchorCounts(subject.rfpSlug))[proposalAnchor], 1);
+      assert.equal((await getRfpDiscussion(other.rfpSlug))[0].anchor, null);
+      await assert.rejects(
+        client`update comments set anchor = 'summary' where id = ${paperReply.id}`, { code: "23514" }
+      );
       await assert.rejects(
         client`insert into comments (author, handle, body) values ('Test', 'test', 'missing subject')`,
         { code: "23514" }
@@ -170,6 +188,32 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       const restored = await updateRfp(hidden.slug, { revision: hidden.revision, listed: true });
       assert.equal((await getRfp(restored.slug))?.title, latest.title);
       assert.deepEqual((await getRfpDiscussion(restored.slug)).map(c => c.id), [reply.id]);
+    });
+
+    await t.test("published URLs, build proposal windows and editorial decisions survive revisions", async () => {
+      const original = await getRfp("thinkgraph-0001");
+      assert.equal(original?.slug, "typed-messages");
+      assert.equal((await getRfp(original!.storageSlug))?.slug, original?.slug);
+      assert.deepEqual(original?.unblocks, ["TG-0002"]);
+      const markdown = "# RFP 0020: Message types\n- Status: Open for proposals\n\n## Overview\n\nBuild a schema.";
+      const record = await createRfp({ project: "inference", filename: "0020-typed-messages.md", markdown, listed: true });
+      assert.equal(record.slug, "inference-typed-messages");
+      const offer = { title: "A small implementation", author: "Reader", scope: "Types", availability: "Weekly",
+        approach: "Use an enum", milestones: "Types then tests", verification: "Type checks" };
+      const { id } = await submitOffer(record.slug, offer);
+      assert.equal((await getRfp(record.slug))?.proposalCount, 1);
+      assert.equal((await listOffersForReview(record.slug))[0].title, offer.title);
+      await reviewOffer(record.slug, id, "In review", "New");
+      await assert.rejects(reviewOffer(record.slug, id, "Accepted", "New"), {status:409});
+      assert.equal((await getRfp(record.slug))?.proposals[0].state, "In review");
+      const expired = await updateRfp(record.slug, {revision:1, markdown:markdown.replace("- Status:", "- Closes: 2000-01-01\n- Status:")});
+      await assert.rejects(submitOffer(record.slug, offer), {status:409});
+      const accepted = await updateRfp(record.slug, {revision:expired.revision, markdown:markdown.replace("Open for proposals", "Accepted")});
+      assert.ok(accepted.decisionDate);
+      assert.equal(accepted.history[0].message, "Changed status to Accepted");
+      const archived = await updateRfp(record.slug, {revision:accepted.revision, listed:false});
+      await assert.rejects(submitOffer(archived.slug, offer), {status:404});
+      assert.equal(await getRfp(archived.slug), undefined);
     });
   } finally {
     if (originalUrl === undefined) delete process.env.DATABASE_URL;

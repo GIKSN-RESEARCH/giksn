@@ -4,15 +4,18 @@ import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { InlinePreview, PreviewTabs } from "@/components/BodyPreview";
+import type { ReplyAnchor } from "@/lib/rfps/body";
 
 type Props = {
   endpoint: string;
   parentId?: string;
   onPosted?: () => void;
   compact?: boolean;
+  anchors?: ReplyAnchor[];
+  initialAnchor?: string;
 };
 
-export function CommentForm({ endpoint, parentId, onPosted, compact }: Props) {
+export function CommentForm({ endpoint, parentId, onPosted, compact, anchors, initialAnchor }: Props) {
   const router = useRouter();
   const bodyId = useId();
   const [, startTransition] = useTransition();
@@ -23,8 +26,9 @@ export function CommentForm({ endpoint, parentId, onPosted, compact }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"write" | "preview">("write");
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const anchor = anchors ? new FormData(e.currentTarget).get("anchor") || null : undefined;
     setError(null);
     setPosting(true);
 
@@ -39,6 +43,7 @@ export function CommentForm({ endpoint, parentId, onPosted, compact }: Props) {
             handle: handle.trim().replace(/^@/, ""),
             body: body.trim(),
             parentId,
+            anchor,
           }),
         }
       );
@@ -72,6 +77,16 @@ export function CommentForm({ endpoint, parentId, onPosted, compact }: Props) {
         {parentId ? "Reply to comment" : "Add to the record"}
       </div>
       <form className="space-y-4" onSubmit={handleSubmit}>
+        {anchors && (
+          <label className="block">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">Reply to section</span>
+            <select key={initialAnchor} name="anchor" defaultValue={initialAnchor ?? ""}
+              className="mt-1 block w-full min-h-11 bg-paper border-b border-rule focus:border-accent text-[15px]">
+              <option value="">Whole RFP</option>
+              {anchors.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
+            </select>
+          </label>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="block">
             <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">
@@ -153,7 +168,7 @@ export function CommentForm({ endpoint, parentId, onPosted, compact }: Props) {
         )}
         <div className="flex items-center justify-between flex-wrap gap-3">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
-            Replies are public and kept permanently.
+            Replies are public and kept permanently.{anchors && " Markdown works."}
           </p>
           <button
             type="submit"

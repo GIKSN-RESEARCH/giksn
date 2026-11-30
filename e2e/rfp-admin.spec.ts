@@ -44,7 +44,7 @@ test("an editor saves privately, publishes, edits and unpublishes an RFP", async
     if (!available) throw new Error("No free RFP test number in this disposable database.");
     const { number } = available;
     slug = project + "-" + number + "-test-" + run;
-    const path = "/rfps/" + slug;
+    const path = "/rfps/test-" + run;
     const passwordHash = await hashPassword(password);
     await sql`insert into admins (email, password_hash) values (${email}, ${passwordHash})`;
     await page.goto("/admin");
@@ -60,6 +60,9 @@ test("an editor saves privately, publishes, edits and unpublishes an RFP", async
     await create.getByLabel("RFP number").fill(number);
     await create.getByLabel("URL slug").fill("test-" + run);
     await create.getByLabel("Markdown body").fill("## Summary\n\nA private design for reviewing changes.");
+    await create.getByLabel("Area", { exact: true }).fill("Runtime");
+    await create.getByLabel("Estimated build time").fill("2-4 weeks");
+    await create.getByLabel("Skills (comma separated)").fill("Rust, async");
     await create.getByLabel("Starter draft").check();
     await create.getByRole("button", { name: "Save privately" }).click();
 
@@ -82,10 +85,48 @@ test("an editor saves privately, publishes, edits and unpublishes an RFP", async
     await expect.poll(async () => (await (await request.get("/rfps")).text()).includes(title)).toBe(true);
 
     await edit.getByLabel("Title", { exact: true }).fill(revised);
-    await edit.getByRole("combobox", { name: "Status", exact: true }).selectOption("Final comment period");
+    await edit.getByRole("combobox", { name: "Status", exact: true }).selectOption("Final comment");
     await expect(edit.getByLabel("Starter draft")).not.toBeChecked();
     await edit.getByRole("button", { name: "Save changes" }).click();
     await expect.poll(async () => (await (await request.get(path)).text()).includes(revised)).toBe(true);
+
+    await edit.getByRole("combobox", { name: "Status", exact: true }).selectOption("Open for proposals");
+    const today = new Date().toISOString().slice(0, 10);
+    await edit.getByLabel("Proposals open", {exact:true}).fill(today);
+    await edit.getByLabel("Proposals close", {exact:true}).fill(today);
+    await edit.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(async () => (await (await request.get(path)).text()).includes("Send a proposal")).toBe(true);
+    const reader = await page.context().newPage();
+    await reader.goto(path + "#respond");
+    const window = reader.locator("dl[aria-label='Proposal window']");
+    const rows = await window.locator(":scope > div").evaluateAll(cells => cells.map(cell => Math.round(cell.getBoundingClientRect().top)));
+    expect(new Set(rows).size).toBe(isMobile ? 2 : 1);
+    await reader.getByText("Start a proposal →", { exact: true }).click();
+    const form = reader.locator("form").filter({ has: reader.locator('[name="scope"]') });
+    for (const [name, value] of Object.entries({
+      title: "Reference implementation", author: "Test contributor", availability: "Five hours weekly.",
+      scope: "Build the reference parser.", approach: "Use the documented format.",
+      milestones: "First the parser, then fixtures.", verification: "Run the reference suite.",
+    })) await form.locator('[name="' + name + '"]').fill(value);
+    await form.getByRole("button", { name: /submit|send/i }).click();
+    await expect(reader.locator("#proposals")).toContainText("Reference implementation");
+    const offerThread = reader.locator("#proposals").getByRole("link", { name: "0 replies" });
+    const anchor = new URL(await offerThread.getAttribute("href") ?? "", reader.url()).searchParams.get("on");
+    expect(anchor).toMatch(/^proposal-/);
+    const reply = await request.post("/api" + path + "/comments", {data:{
+      author:"Local reader",handle:"reader",body:"Which cases will the parser cover?",anchor,
+    }});
+    expect(reply.status()).toBe(201);
+    await reader.reload();
+    await reader.locator("#proposals").getByRole("link", { name: "1 reply" }).click();
+    await expect(reader.locator("#conversation")).toContainText("Which cases will the parser cover?");
+    await reader.close();
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    const review = page.getByRole("region", { name: "Review build proposals" });
+    await review.getByText(/Reference implementation.*Test contributor/).click();
+    await review.getByLabel("Review status").selectOption("In review");
+    await expect(review.getByRole("status")).toHaveText("Review saved.");
+    await expect.poll(async () => (await (await request.get(path)).text()).includes("In review")).toBe(true);
 
     await edit.getByRole("button", { name: "Unpublish" }).click();
     await expect(edit.getByRole("button", { name: "Publish RFP", exact: true })).toBeVisible();
@@ -94,7 +135,10 @@ test("an editor saves privately, publishes, edits and unpublishes an RFP", async
     await expect.poll(async () => (await (await request.get("/rfps")).text()).includes(revised)).toBe(false);
   } finally {
     try {
-      if (slug) await sql`delete from rfps where slug = ${slug}`;
+      if (slug) {
+        await sql`delete from comments where rfp_slug = ${slug}`;
+        await sql`delete from rfps where slug = ${slug}`;
+      }
       await sql`delete from admins where email = ${email}`;
     } finally {
       await sql.end();

@@ -1,15 +1,21 @@
 # Editing RFPs
 
-Sign in at `/admin`, open **RFPs** and select **Add RFP**. Enter a project, a four-digit number and a short slug. These identify the public page and its conversation, so the editor keeps them fixed when you revise the text.
+Sign in at `/admin`, open **RFPs** and choose **Add RFP**. Enter the project, reference number and URL slug. Saving privately lets you preview the design. Publishing adds it to the public index and sitemap. The short URL and reference both work after later edits. Unpublishing preserves replies and build proposals.
 
-Use **Draft**, **Final comment period**, **Accepted** or **Rejected** to describe the design's review status. A starter draft is a draft that introduces a design for discussion. Publication is a separate choice. Keep a proposal unlisted while preparing it, then publish it to add it to the public index and sitemap. Unpublishing preserves the record and its replies.
+Use **Draft**, **Open for proposals**, **Final comment**, **Accepted** or **Closed** to describe the review stage. The starter designation labels early drafts for discussion. Add an area, build estimate and comma-separated skills to help readers find work. Opening and closing dates are optional and inclusive, using UTC. The site accepts build proposals only for a published RFP during its open window.
 
-Start the Markdown body with `## Summary` and a short paragraph. That paragraph also appears on the listing and in share descriptions. Use section headings, fenced code blocks, Markdown tables and fenced Mermaid diagrams in the rest of the body. Add dependencies by reference number within the same project. In the text, link to an RFP by its public path or its numbered Markdown filename.
+## Writing the design
 
-The website stores RFPs in PostgreSQL. Migration 0015 adds the three initial starter drafts. Later edits and publication changes take effect through the dashboard.
+The first paragraph of the first section supplies the public summary. Start with `## Summary`, then add sections, tables and fenced code. Name a code sample with `rust title=state.rs` on its opening fence. A Mermaid block can start with `%% caption: The superstep cycle`. Use `## Open questions` followed by a list to give each question its own reply link. The [RFP template](../../public/rfp-template.md) is also available from the public listing.
+
+Select dependencies from other RFPs in the same project. Readers can reply to the entire RFP, a numbered section, a question or a build proposal. Keeping heading text and question order stable preserves those links when revising a design.
+
+## Reviewing build proposals
+
+Readers open **Send a proposal** on an eligible RFP. Their submission appears in the public **Proposals** section with the status **New**. In **Admin → RFPs**, open the corresponding RFP, expand a submission under **Build proposals** and change its **Review status**. Readers see the updated status on the same page. Proposals and their reviews are stored in the website database.
 
 ## Local checks
 
-Run the project's migrations against a local development database before starting the site. The public browser tests exercise the starter drafts on a freshly migrated database. Install the browser with `bunx playwright install chromium`, then run `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 bun run test:e2e` with the local preview running on the matching port.
+Use a disposable development database and apply the project migrations before running the server. Install Chromium with `bunx playwright install chromium`. Set `PLAYWRIGHT_BASE_URL` to the loopback server and `RFP_E2E_DATABASE_URL` to its database, then run `bun run test:e2e`. The tests create and remove temporary editors, RFPs, proposals and replies.
 
-To include the authenticated browser scenarios, set `RFP_E2E_DATABASE_URL` to the same disposable local database used by the preview. For the admin API tests, set `TEST_DATABASE_URL` to that database and `RFP_ADMIN_TEST_URL` to the local server, then run `bun run test:rfp-admin`. Both suites create temporary accounts and proposals for their checks.
+For the authenticated API suite, set `TEST_DATABASE_URL` to the preview database and `RFP_ADMIN_TEST_URL` to the local server, then run `bun run test:rfp-admin`. The separate `bun run test:db` migration suite requires an empty disposable database.

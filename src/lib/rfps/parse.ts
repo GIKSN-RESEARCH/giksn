@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import { parseBody } from "../parseBody";
 import { estimateReadingMinutes } from "../readingTime";
-import { RFP_PROJECTS, RFP_STATUSES, type Rfp, type RfpProject } from "./types";
+import { normalizeRfpStatus, RFP_PROJECTS, type Rfp, type RfpProject } from "./types";
 
 const FILENAME = /^(\d{4})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
 
@@ -9,11 +9,15 @@ export function isRfpFilename(name: string) {
   return FILENAME.test(name) && name !== "0000-template.md";
 }
 
-export function rfpSlug(project: RfpProject, filename: string): string {
+export function rfpSlug(project: RfpProject, filename: string, occupied: ReadonlySet<string> = new Set()): string {
   if (!isRfpFilename(filename)) {
     throw new Error("Invalid RFP filename: " + filename);
   }
-  return project.project + "-" + filename.slice(0, -3);
+  const base = filename.slice(5, -3);
+  // Keep reference and legacy URLs addressable even when an editor uses one as a title.
+  const candidates = [base, project.project + "-" + base];
+  return candidates.find(slug => !occupied.has(slug) && !/^(thinkgraph|inference)-[0-9]{4}(?:-|$)/.test(slug))
+    ?? project.project + "-" + filename.slice(0, -3);
 }
 
 function isoDate(value?: string): string | null {
@@ -45,7 +49,7 @@ function localTarget(url: string, isImage: boolean, project: RfpProject): string
   const resolved = posix.join(project.project, name);
   const target = RFP_PROJECTS.find((entry) => entry.project === posix.dirname(resolved));
   const file = posix.basename(resolved);
-  return target && isRfpFilename(file) ? "/rfps/" + rfpSlug(target, file) + suffix : url;
+  return target && isRfpFilename(file) ? "/rfps/" + target.project + "-" + file.slice(0, 4) + suffix : url;
 }
 
 // Only rewrite Markdown destinations in prose. Examples in code stay verbatim.
@@ -69,7 +73,7 @@ function rewriteBody(body: string, project: RfpProject): string {
 }
 
 function summaryFrom(body: string): string {
-  const section = parseBody(body).find((entry) => entry.heading?.toLowerCase() === "summary");
+  const section = parseBody(body)[0];
   const paragraph = section?.blocks?.find((block) => block.type === "paragraph");
   if (paragraph?.type !== "paragraph") return "";
   return paragraph.text
@@ -98,8 +102,8 @@ export function parseRfp(project: RfpProject, filename: string, input: string): 
   const bodyStart = lines.findIndex((line, index) => index >= i && /^##\s+/.test(line));
   const body = bodyStart === -1 ? "" : rewriteBody(lines.slice(bodyStart).join("\n"), project);
   const rawStatus = fields.get("status");
-  const status = RFP_STATUSES.find((s) => s.toLowerCase() === rawStatus?.toLowerCase());
-  if (rawStatus && !status) console.warn("Unknown RFP status " + rawStatus + " in " + slug + ". Using Draft.");
+  const status = normalizeRfpStatus(rawStatus);
+  if (rawStatus && !status) console.warn("Unknown RFP status " + rawStatus + " in " + project.project + "-" + filename.slice(0, -3) + ". Using Draft.");
   const author = fields.get("author")?.replace(/^@/, "");
   const created = isoDate(fields.get("created"));
   return {
@@ -108,6 +112,13 @@ export function parseRfp(project: RfpProject, filename: string, input: string): 
     number,
     id: project.prefix + "-" + number,
     slug,
+    storageSlug: project.project + "-" + filename.slice(0, -3),
+    area: fields.get("area") || null,
+    opens: isoDate(fields.get("opens")),
+    closes: isoDate(fields.get("closes")),
+    estBuild: fields.get("est. build")?.replace(/(\d)\s*-\s*(?=\d)/g, "$1–") || null,
+    skills: [...new Set((fields.get("skills") ?? "").split(",").map(s => s.trim()).filter(Boolean))],
+    history: [], proposals: [], proposalCount: 0, unblocks: [], decisionDate: null,
     title: title[2].trim(),
     status: status ?? "Draft",
     starter: fields.get("starter")?.toLowerCase() === "yes",

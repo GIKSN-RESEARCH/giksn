@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, isNotNull, max, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, max, ne, or, sql } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 
 import { db } from "./index";
-import { admins, comments, papers, products, programs, news, rfps } from "./schema";
-import { RfpWriteError } from "./rfps";
+import { admins, comments, papers, products, programs, news, rfpProposals, rfps } from "./schema";
+import { readProposal, RfpWriteError } from "./rfps";
+import { hasReplyAnchor, readRfpBody } from "@/lib/rfps/body";
 import type {
   Category,
   Comment,
@@ -65,6 +66,7 @@ function buildThread(rows: CommentRow[]): Comment[] {
   rows.forEach((r) => {
     byId.set(r.id, {
       id: r.id,
+      ...(r.rfpSlug ? { anchor: r.anchor, parentId: r.parentId } : {}),
       author: r.author,
       handle: r.handle,
       date: toIso(r.createdAt),
@@ -322,17 +324,31 @@ export async function deletePaper(
 }
 
 export async function getRfpDiscussion(slug: string): Promise<Comment[]> {
-  const rows = await db.select().from(comments)
-    .where(eq(comments.rfpSlug, slug))
+  const rows = await db.select({ comment: comments }).from(comments)
+    .innerJoin(rfps, eq(comments.rfpSlug, rfps.slug))
+    .where(threadSlug(slug))
     .orderBy(asc(comments.createdAt), asc(comments.id));
-  return buildThread(rows);
+  return buildThread(rows.map(row => row.comment));
+}
+
+function threadSlug(slug: string) {
+  return or(eq(rfps.slug, slug), eq(rfps.publicSlug, slug));
+}
+
+export async function getRfpAnchorCounts(slug: string): Promise<Record<string, number>> {
+  const rows = await db.select({ anchor: comments.anchor, total: count() }).from(comments)
+    .innerJoin(rfps, eq(comments.rfpSlug, rfps.slug))
+    .where(and(threadSlug(slug), isNotNull(comments.anchor)))
+    .groupBy(comments.anchor);
+  return Object.fromEntries(rows.map(({ anchor, total }) => [anchor, total]));
 }
 
 export async function getRfpReplyCounts(): Promise<Record<string, number>> {
-  const rows = await db.select({ slug: comments.rfpSlug, total: count() })
+  const rows = await db.select({ slug: rfps.publicSlug, total: count() })
     .from(comments)
-    .where(isNotNull(comments.rfpSlug))
-    .groupBy(comments.rfpSlug);
+    .innerJoin(rfps, eq(comments.rfpSlug, rfps.slug))
+    .where(eq(rfps.listed, true))
+    .groupBy(rfps.publicSlug);
   return Object.fromEntries(rows.map(({ slug, total }) => [slug, total]));
 }
 
@@ -341,19 +357,36 @@ export class InvalidReplyError extends Error {}
 
 export async function addComment(
   subject: CommentSubject,
-  input: CreateCommentInput
-): Promise<CommentRow> {
+  input: CreateCommentInput & { anchor?: string | null }
+): Promise<CommentRow & { publicSlug?: string }> {
   return await db.transaction(async (tx) => {
+    let storedSubject = subject;
+    let publicSlug: string | undefined;
     if ("rfpSlug" in subject) {
-      // Coordinate posting with an editor who unlists the same proposal.
-      const [rfp] = await tx.select({ slug: rfps.slug }).from(rfps)
-        .where(and(eq(rfps.slug, subject.rfpSlug), eq(rfps.listed, true))).for("share");
-      if (!rfp) throw new RfpWriteError("RFP not found.", 404);
+      // Keep the publication state and available anchors stable until insertion.
+      const [record] = await tx.select().from(rfps)
+        .where(and(threadSlug(subject.rfpSlug), eq(rfps.listed, true))).for("share");
+      if (!record) throw new RfpWriteError("RFP not found.", 404);
+      storedSubject = { rfpSlug: record.slug };
+      publicSlug = record.publicSlug;
+      if (input.anchor != null) {
+        const proposalId = /^proposal-([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/.exec(input.anchor)?.[1];
+        if (proposalId) {
+          const [offer] = await tx.select({ id: rfpProposals.id }).from(rfpProposals)
+            .where(and(eq(rfpProposals.id, proposalId), eq(rfpProposals.rfpSlug, record.slug))).for("share");
+          if (!offer) throw new InvalidReplyError("Unknown proposal on this RFP.");
+        } else {
+          const rfp = readProposal(record);
+          const withResponse = rfp.status === "Draft" || rfp.status === "Open for proposals";
+          const { anchors } = readRfpBody(rfp.body, withResponse);
+          if (!hasReplyAnchor(anchors, input.anchor)) throw new InvalidReplyError("Unknown reply target on this RFP.");
+        }
+      }
     }
     if (input.parentId) {
-      const sameThread = "paperId" in subject
-        ? eq(comments.paperId, subject.paperId)
-        : eq(comments.rfpSlug, subject.rfpSlug);
+      const sameThread = "paperId" in storedSubject
+        ? eq(comments.paperId, storedSubject.paperId)
+        : eq(comments.rfpSlug, storedSubject.rfpSlug);
       const [parent] = await tx
         .select({ parentId: comments.parentId })
         .from(comments)
@@ -366,7 +399,8 @@ export async function addComment(
     const [row] = await tx
       .insert(comments)
       .values({
-        ...subject,
+        ...storedSubject,
+        anchor: "rfpSlug" in storedSubject ? input.anchor ?? null : null,
         parentId: input.parentId ?? null,
         author: input.author,
         handle: input.handle,
@@ -380,7 +414,7 @@ export async function addComment(
         .where(eq(papers.id, subject.paperId));
     }
 
-    return row;
+    return { ...row, publicSlug };
   });
 }
 

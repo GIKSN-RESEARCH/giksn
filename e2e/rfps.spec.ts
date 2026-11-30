@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const messages = "/rfps/thinkgraph-0001-typed-messages";
-const checkpoints = "/rfps/thinkgraph-0002-checkpoints";
+const messages = "/rfps/typed-messages";
+const checkpoints = "/rfps/checkpoints";
 
 async function open(page: Page, url: string) {
   await page.goto(url);
@@ -31,8 +31,9 @@ test("filters and sorting retain their state across navigation", async ({ page }
 
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Designs before code.");
   async function expectCountMatchesRows() {
-    const n = await rows.count();
-    await expect(count).toHaveText(`Showing ${n} ${n === 1 ? "RFP" : "RFPs"}`);
+    await expect(count).toHaveText(/^Showing \d+ RFPs?$/);
+    const total = Number((await count.innerText()).match(/\d+/)?.[0]);
+    await expect(rows).toHaveCount(Math.min(total, 10));
   }
   const cpu = rows.filter({ has: page.getByText("IE-0001", { exact: true }) });
   await expect(cpu.getByText("Starter draft", { exact: true })).toBeVisible();
@@ -40,20 +41,20 @@ test("filters and sorting retain their state across navigation", async ({ page }
   await expectCountMatchesRows();
   await expectFitsViewport(page);
 
-  await listing.getByRole("link", { name: "ThinkGraph", exact: true }).click();
+  await listing.getByRole("button", { name: "ThinkGraph", exact: true }).click();
   await expect(page).toHaveURL(/\/rfps\?project=thinkgraph$/);
   await expect(cpu).toHaveCount(0);
   await expect(rows.filter({ has: page.getByText("TG-0002", { exact: true }) })).toBeVisible();
   await expectCountMatchesRows();
-  await listing.getByRole("link", { name: "Accepted", exact: true }).click();
+  await listing.getByRole("button", { name: "Accepted", exact: true }).click();
   await expect(page).toHaveURL(/project=thinkgraph&status=accepted/);
   await expect(count).toHaveText("Showing 0 RFPs");
   await expect(rows).toHaveCount(0);
 
-  await listing.getByRole("link", { name: "Recently updated" }).click();
+  await listing.getByLabel("Sort RFPs").selectOption("updated");
   await expect(page).toHaveURL(/project=thinkgraph&status=accepted&sort=updated/);
   await page.reload();
-  await expect(listing.getByRole("link", { name: "Recently updated" })).toHaveAttribute("aria-current", "true");
+  await expect(listing.getByLabel("Sort RFPs")).toHaveValue("updated");
   await listing.getByRole("link", { name: "Clear filters" }).click();
   await expect(cpu).toBeVisible();
   await expectCountMatchesRows();
@@ -64,13 +65,17 @@ test("a proposal has navigable sections, a rendered diagram, table and conversat
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Typed messages between graph nodes");
   await expect(page.locator("main article > header").getByText("Starter draft", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("TG-0001");
-  if (isMobile) await page.locator("summary").filter({ hasText: "Table of contents" }).click();
-  const toc = page.getByRole("navigation", { name: "Table of contents" });
+  if (isMobile) await page.locator("summary").filter({ hasText: "Contents" }).click();
+  const toc = page.getByRole("navigation", { name: "Contents" });
   const section = toc.getByRole("link", { name: "Message boundary" });
   await section.click();
   await expect(page).toHaveURL(/#message-boundary$/);
   await expect(page.getByRole("heading", { name: /Message boundary/ })).toBeInViewport();
-  const diagram = page.locator("figure").filter({ has: page.getByText("Diagram", { exact: true }) });
+  await expect(section).toHaveAttribute("aria-current", "location");
+  await page.locator("#how-to-check-it").scrollIntoViewIfNeeded();
+  await page.locator("#how-to-check-it").evaluate(el => el.scrollIntoView({block:"start"}));
+  await expect(toc.getByRole("link", { name: "How to check it" })).toHaveAttribute("aria-current", "location");
+  const diagram = page.locator("figure.rfp-figure").filter({ has: page.locator("figcaption") }).first();
   await diagram.scrollIntoViewIfNeeded();
   await expect(diagram.locator("svg[viewBox]")).toBeVisible({ timeout: 20_000 });
   await expect(diagram.locator("svg")).toContainText("Tool runner");
@@ -88,9 +93,17 @@ test("dependencies link to their designs and dependents link back", async ({ pag
   await dependency.click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Typed messages between graph nodes");
 
-  const related = page.locator("section").filter({ has: page.getByRole("heading", { name: "Related RFPs" }) });
-  const dependent = related.getByRole("link", { name: /TG-0002/ });
+  const metadata = page.getByRole("region", { name: "RFP metadata" });
+  const dependent = metadata.getByRole("link", { name: /TG-0002/ });
   await expect(dependent).toHaveAttribute("href", checkpoints);
   await dependent.click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Checkpoints between graph steps");
+});
+
+test("reference and legacy URLs redirect directly and preserve a section filter", async ({ request }) => {
+  for (const ref of ["thinkgraph-0001", "thinkgraph-0001-typed-messages"]) {
+    const res = await request.get("/rfps/" + ref + "?on=message-boundary", { maxRedirects: 0 });
+    expect(res.status()).toBe(308);
+    expect(res.headers().location).toMatch(/\/rfps\/typed-messages\?on=message-boundary$/);
+  }
 });

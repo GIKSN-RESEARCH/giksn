@@ -21,7 +21,7 @@ function splitSource(source: string) {
   const bodyAt = lines.findIndex((line) => /^##\s/.test(line));
   const metadata = lines.slice(1, bodyAt < 0 ? undefined : bodyAt);
   const extraFields = metadata.filter((line) => /^[-*]\s+[^:]+:/.test(line) &&
-    !/^[-*]\s+(?:status|author|created|updated|decision|depends on|starter)\s*:/i.test(line));
+    !/^[-*]\s+(?:status|author|created|updated|area|opens|closes|est\. build|skills|decision|depends on|starter)\s*:/i.test(line));
   return { body: bodyAt < 0 ? "" : lines.slice(bodyAt).join("\n"), extraFields };
 }
 
@@ -50,6 +50,11 @@ export function RfpEditor({ catalogue, record, onSaved, onClose, onUnauthorized 
   const [author, setAuthor] = useState(record?.author ?? "");
   const [created, setCreated] = useState(record?.created ?? (record ? "" : new Date().toLocaleDateString("en-CA")));
   const [updated, setUpdated] = useState(record?.updated ?? "");
+  const [area, setArea] = useState(record?.area ?? "");
+  const [opens, setOpens] = useState(record?.opens ?? "");
+  const [closes, setCloses] = useState(record?.closes ?? "");
+  const [estimate, setEstimate] = useState(record?.estBuild ?? "");
+  const [skills, setSkills] = useState(record?.skills.join(", ") ?? "");
   const [decision, setDecision] = useState(record?.decision ?? "");
   const [deps, setDeps] = useState<string[]>(record?.dependsOn ?? []);
   const [starter, setStarter] = useState(record?.starter ?? false);
@@ -62,7 +67,7 @@ export function RfpEditor({ catalogue, record, onSaved, onClose, onUnauthorized 
   const suggested = String(peers.reduce((max, item) => Math.max(max, Number(item.number)), 0) + 1).padStart(4, "0");
   const number = numberInput ?? suggested;
   const suffix = suffixInput ?? titleSlug(title);
-  const slug = project + "-" + number + "-" + suffix;
+  const slug = record?.slug ?? (project + "-" + number);
   const listed = Boolean(record?.listed);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -78,6 +83,9 @@ export function RfpEditor({ catalogue, record, onSaved, onClose, onUnauthorized 
     if (author.trim()) meta.push("- Author: " + author.trim());
     if (created) meta.push("- Created: " + created);
     if (updated) meta.push("- Updated: " + updated);
+    for (const [label, value] of [["Area", area], ["Opens", opens], ["Closes", closes], ["Est. build", estimate], ["Skills", skills]]) {
+      if (value.trim()) meta.push("- " + label + ": " + value.trim());
+    }
     if (decision.trim()) meta.push("- Decision: " + decision.trim());
     if (deps.length) meta.push("- Depends on: " + deps.join(", "));
     if (starter && status === "Draft") meta.push("- Starter: yes");
@@ -125,7 +133,7 @@ export function RfpEditor({ catalogue, record, onSaved, onClose, onUnauthorized 
             title="Use lowercase letters, digits and single hyphens." className={field} value={suffix} onChange={(e) => setSuffix(e.target.value)} />
         </Field>
       </div>
-      <p className="font-mono text-xs text-ink-soft wrap-anywhere">Permanent address · /rfps/{slug}</p>
+      <p className="font-mono text-xs text-ink-soft wrap-anywhere">{record ? "Permanent address" : "Reference link"} · /rfps/{slug}</p>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Status">
@@ -142,6 +150,13 @@ export function RfpEditor({ catalogue, record, onSaved, onClose, onUnauthorized 
         <input type="checkbox" className="accent-[var(--accent)]" disabled={status !== "Draft"} checked={starter} onChange={(e) => setStarter(e.target.checked)} />
         Starter draft
       </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Area"><input className={field} value={area} onChange={e => setArea(e.target.value)} /></Field>
+        <Field label="Estimated build time"><input className={field} value={estimate} onChange={e => setEstimate(e.target.value)} /></Field>
+        <Field label="Proposals open"><input type="date" className={field} value={opens} onChange={e => setOpens(e.target.value)} /></Field>
+        <Field label="Proposals close"><input type="date" min={opens || undefined} className={field} value={closes} onChange={e => setCloses(e.target.value)} /></Field>
+      </div>
+      <Field label="Skills (comma separated)"><input className={field} value={skills} onChange={e => setSkills(e.target.value)} /></Field>
       <Field label="Decision"><input className={field} value={decision} onChange={(e) => setDecision(e.target.value)} /></Field>
       <fieldset className="min-w-0">
         <legend className="kicker mb-2">Depends on</legend>

@@ -13,19 +13,19 @@ for (const [name, grammar] of Object.entries({ bash, ini, json, rust, sql, types
 }
 hljs.registerAliases("shell", { languageName: "bash" });
 
-export function HighlightedCode({ code, lang }: { code: string; lang?: string }) {
+export function HighlightedCode({ code, lang, filename }: { code: string; lang?: string; filename?: string }) {
   const highlighted = lang && hljs.getLanguage(lang) ? hljs.highlight(code, { language: lang }).value : null;
   return (
-    <div className="code-block">
-      <div className="code-block-lang flex items-center justify-between gap-3">
-        <span>{lang || "Code"}</span>
+    <figure className="code-block">
+      <figcaption className="code-block-lang flex items-center justify-between gap-3">
+        <span>{lang || "Code"}{filename && <> · {filename}</>}</span>
         <CopyButton text={code} />
-      </div>
+      </figcaption>
       <pre>
         {highlighted
           ? <code dangerouslySetInnerHTML={{ __html: highlighted }} />
           : <code>{code}</code>}
       </pre>
-    </div>
+    </figure>
   );
 }

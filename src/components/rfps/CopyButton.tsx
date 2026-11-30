@@ -23,8 +23,8 @@ export function CopyButton({ text, heading }: { text?: string; heading?: { id: s
       onBlur={() => setMessage("")}
       onClick={copy}
       className={heading
-        ? "ml-2 align-middle px-1 font-mono text-xs font-normal text-ink-soft lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
-        : "text-ink-soft underline underline-offset-2 hover:text-ink"}
+        ? "ml-1 min-h-11 min-w-11 align-middle px-1 font-mono text-xs font-normal text-ink-soft lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+        : "min-h-11 min-w-11 text-ink-soft underline underline-offset-2 hover:text-ink"}
     >
       <span aria-live="polite">{message || (heading ? "#" : "Copy")}</span>
     </button>

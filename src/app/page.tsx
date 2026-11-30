@@ -232,10 +232,10 @@ export default async function HomePage() {
               {STATUSES.map((s) => (
                 <li
                   key={s}
-                  className="flex items-start justify-between gap-3"
+                  className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"
                 >
                   <StatusPill status={s} />
-                  <span className="text-[12px] text-ink-soft text-right max-w-[16ch]">
+                  <span className="min-w-0 max-w-[16ch] text-[12px] text-ink-soft lg:text-right">
                     {STATUS_LEGENDS[s]}
                   </span>
                 </li>

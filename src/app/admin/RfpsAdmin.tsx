@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AdminRfp } from "@/db/rfps";
+import { ProposalReview } from "./ProposalReview";
 import { RfpEditor } from "./RfpEditor";
 
 const button = "border border-rule px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] hover:bg-tint transition-colors disabled:opacity-50";
@@ -32,8 +33,10 @@ export function RfpsAdmin({ onFlash, onUnauthorized }: {
 
   function saved(rfp: AdminRfp) {
     setItems((current) => {
-      const existing = (current ?? []).filter((entry) => entry.slug !== rfp.slug);
-      return [...existing, rfp].sort((a, b) => a.id.localeCompare(b.id));
+      const entries = current ?? [];
+      const previous = entries.find(entry => entry.slug === rfp.slug);
+      const existing = entries.filter(entry => entry.slug !== rfp.slug);
+      return [...existing, { ...rfp, proposalCount: previous?.proposalCount ?? 0 }].sort((a, b) => a.id.localeCompare(b.id));
     });
     setOpen(rfp.slug);
     onFlash(rfp.id + (rfp.listed ? " published" : " saved privately"));
@@ -67,11 +70,13 @@ export function RfpsAdmin({ onFlash, onUnauthorized }: {
             <span aria-hidden="true" className="font-mono text-ink-faint">{open === item.slug ? "−" : "+"}</span>
             <span className="font-mono text-[11px] text-accent-deep">{item.id}</span>
             <span className="font-display font-medium wrap-anywhere">{item.title}</span>
+            {item.proposalCount > 0 && <span className="kicker text-accent-deep">{item.proposalCount} build {item.proposalCount === 1 ? "proposal" : "proposals"}</span>}
             <span className="kicker">{item.listed ? "Published" : "Private"} · {item.status}{item.starter ? " · Starter" : ""}</span>
           </button>
           {item.listed && <Link href={"/rfps/" + item.slug} className="link-underline text-sm">View RFP</Link>}
         </div>
         {open === item.slug && <div className="border-t border-rule-soft p-4 sm:p-5">
+          <ProposalReview key={reload} slug={item.slug} onUnauthorized={onUnauthorized} />
           <RfpEditor key={item.revision} record={item} catalogue={items} onSaved={saved}
             onUnauthorized={onUnauthorized} onClose={() => setOpen(null)} />
         </div>}

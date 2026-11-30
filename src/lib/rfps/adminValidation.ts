@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isRfpFilename } from "./parse";
-import { RFP_PROJECTS, RFP_STATUSES } from "./types";
+import { normalizeRfpStatus, RFP_PROJECTS } from "./types";
 
 const markdown = z.string().trim().min(1).max(200_000).superRefine((value, ctx) => {
   const [heading, ...lines] = value.replace(/\r\n?/g, "\n").split("\n");
@@ -28,13 +28,16 @@ const markdown = z.string().trim().min(1).max(200_000).superRefine((value, ctx) 
     const val = field[2];
     if (fields.has(key)) issue("Duplicate header field: " + field[1] + ".");
     fields.set(key, val.toLowerCase());
-    if (key === "status" && !RFP_STATUSES.some((status) => status.toLowerCase() === val.toLowerCase())) {
+    if (key === "status" && !normalizeRfpStatus(val)) {
       issue("Choose a valid RFP status.");
     }
-    if ((key === "created" || key === "updated") && val && !z.iso.date().safeParse(val).success) {
+    if (["created", "updated", "opens", "closes"].includes(key) && val && !z.iso.date().safeParse(val).success) {
       issue(field[1] + " must be a date in YYYY-MM-DD format.");
     }
     if (key === "starter" && !/^(yes|no)$/i.test(val)) issue("Use yes or no for Starter.");
+  }
+  if (fields.get("opens") && fields.get("closes") && fields.get("closes")! < fields.get("opens")!) {
+    issue("The closing date must be on or after the opening date.");
   }
   if (fields.get("starter") === "yes" && (fields.get("status") ?? "draft") !== "draft") {
     issue("Only drafts can be marked as starters.");

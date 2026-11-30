@@ -114,7 +114,7 @@ export default function AboutPage() {
 
             <h2 id="rfps">RFPs: designs open for comment</h2>
             <p>
-              Before we build a component, we publish its design as an RFP (Request for Proposals). Each one sets out what we plan to build, how and why, the alternatives we rejected and how we will know it works. Anyone can comment, and anyone can propose a new RFP. Accepted and rejected designs both stay in the record.
+              Before we build a component, we publish its design as an RFP (Request for Proposals). Each one sets out what we plan to build, how and why, what needs building, the alternatives we rejected and how we will know it works. Anyone can reply, and anyone can propose to build a part of it. Accepted and closed designs both stay in the record.
             </p>
             <p>
               <Link href="/rfps" className="link-underline">Read the RFPs →</Link>

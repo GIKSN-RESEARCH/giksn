@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CopyButton } from "./CopyButton";
+
 
 async function loadMermaid() {
   const { default: mermaid } = await import("mermaid");
@@ -35,23 +35,23 @@ async function loadMermaid() {
 let library: ReturnType<typeof loadMermaid> | undefined;
 let nextDiagramId = 1;
 
-export function DiagramFigure({ source, svg }: { source: string; svg?: string }) {
-  return (
-    <figure className="code-block">
-      <figcaption className="code-block-lang flex items-center justify-between gap-3">
-        <span>Diagram</span>
-        <CopyButton text={source} />
-      </figcaption>
-      {svg ? (
-        <div className="rfp-diagram overflow-x-auto bg-paper p-4" dangerouslySetInnerHTML={{ __html: svg }} />
-      ) : (
-        <pre><code>{source}</code></pre>
-      )}
-    </figure>
-  );
+export function DiagramFigure({ source, svg, number = 1 }: { source: string; svg?: string; number?: number }) {
+  const [showSource, setShowSource] = useState(false);
+  const caption = /^%%\s*caption:\s*(.+)$/i.exec(source.split("\n", 1)[0])?.[1];
+  return <figure className="code-block rfp-figure">
+    {svg && <div className="rfp-diagram overflow-x-auto bg-paper p-4" dangerouslySetInnerHTML={{ __html: svg }} />}
+    {(!svg || showSource) && <div>
+      <div className="code-block-lang">Diagram</div><pre><code>{source}</code></pre>
+    </div>}
+    <figcaption className="code-block-lang flex min-h-11 items-center justify-between gap-3 border-t border-rule">
+      <span>{caption ? `Figure ${number} · ${caption}` : "Diagram"}</span>
+      {svg && <button type="button" className="min-h-11 shrink-0 text-ink-soft link-underline" aria-expanded={showSource}
+        onClick={() => setShowSource(!showSource)}>{showSource ? "Hide source" : "View source"}</button>}
+    </figcaption>
+  </figure>;
 }
 
-export function MermaidBlock({ source }: { source: string }) {
+export function MermaidBlock({ source, number }: { source: string; number?: number }) {
   const container = useRef<HTMLDivElement>(null);
   const [graphic, setGraphic] = useState<{ source: string; svg: string }>();
   useEffect(() => {
@@ -65,7 +65,7 @@ export function MermaidBlock({ source }: { source: string }) {
         const mermaid = await library;
         await document.fonts.ready;
         if (cancelled) return;
-        const { svg } = await mermaid.render(`rfp-diagram-${nextDiagramId++}`, source);
+        const { svg } = await mermaid.render(`rfp-diagram-${nextDiagramId++}`, source.replace(/^%%\s*caption:.*\n/i, ""));
         if (cancelled) return;
         // Some diagram types emit width="100%". Keep the intrinsic viewBox
         // dimensions so narrow screens scroll instead of squeezing labels.
@@ -97,7 +97,7 @@ export function MermaidBlock({ source }: { source: string }) {
 
   return (
     <div ref={container}>
-      <DiagramFigure source={source} svg={graphic?.source === source ? graphic.svg : undefined} />
+      <DiagramFigure source={source} number={number} svg={graphic?.source === source ? graphic.svg : undefined} />
     </div>
   );
 }

@@ -14,6 +14,8 @@ export type Status =
 
 export type Comment = {
   id: string;
+  anchor?: string | null;
+  parentId?: string | null;
   author: string;
   handle: string;
   date: string;

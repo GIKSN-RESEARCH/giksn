@@ -82,7 +82,7 @@ test("admin RFP lifecycle protects drafts, updates public pages and preserves di
   const created = await admin(collection, "POST", candidate);
   assert.equal(created.status, 201);
   const { rfp: draft }: { rfp: AdminRfp } = await created.json();
-  createdSlugs.push(draft.slug);
+  createdSlugs.push(draft.storageSlug);
   assert.equal(draft.listed, false);
   assert.equal(draft.status, "Draft");
   assert.equal(draft.filename, filename);
@@ -139,11 +139,11 @@ test("admin RFP lifecycle protects drafts, updates public pages and preserves di
   const related = await admin(collection, "POST", dependent);
   assert.equal(related.status, 201);
   const { rfp: child }: { rfp: AdminRfp } = await related.json();
-  createdSlugs.push(child.slug);
-  assert.ok((await (await fetch(origin + path)).text()).includes(dependentTitle), "Cached parent picks up the dependent.");
+  createdSlugs.push(child.storageSlug);
+  assert.ok((await (await fetch(origin + path)).text()).includes("/rfps/" + child.slug), "Cached parent picks up the dependent.");
   assert.equal((await patch({ listed: false, revision: live.revision })).status, 409, "Published dependents keep their target visible.");
   assert.equal((await admin(collection + "/" + child.slug, "PATCH", { listed: false, revision: child.revision })).status, 200);
-  assert.ok(!(await (await fetch(origin + path)).text()).includes(dependentTitle), "Archived dependent disappears from the parent.");
+  assert.ok(!(await (await fetch(origin + path)).text()).includes("/rfps/" + child.slug), "Archived dependent disappears from the parent.");
 
   // An edit changes the body and status while retaining the stable URL and thread.
   const accepted = markdown.replace("Status: Draft", "Status: Accepted").replace("Starter: yes", "Starter: no");
@@ -165,6 +165,6 @@ test("admin RFP lifecycle protects drafts, updates public pages and preserves di
   assert.equal((await reply()).status, 404);
   const finalList: { rfps: AdminRfp[] } = await (await admin(collection)).json();
   assert.ok(finalList.rfps.some(rfp => rfp.slug === draft.slug && !rfp.listed));
-  assert.equal((await db`select 1 from comments where rfp_slug = ${draft.slug}`).length, 1);
+  assert.equal((await db`select 1 from comments where rfp_slug = ${draft.storageSlug}`).length, 1);
   assert.equal((await admin("/api/admin/revalidate", "POST")).status, 200);
 });

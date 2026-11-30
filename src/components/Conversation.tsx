@@ -1,16 +1,27 @@
+import { Suspense } from "react";
 import { countComments, type Comment } from "@/lib/papers";
+import type { ReplyAnchor } from "@/lib/rfps/body";
 import { CommentForm } from "./CommentForm";
 import { CommentThread } from "./CommentThread";
+import { RfpConversation, RfpConversationView } from "./rfps/RfpConversation";
 
 export function Conversation({
   comments,
   endpoint,
+  anchors,
   note = "Read first, then reply. Disagreement is welcome. Performance isn't.",
 }: {
   comments: Comment[];
   endpoint: string;
+  anchors?: ReplyAnchor[];
   note?: string;
 }) {
+  if (anchors) {
+    const props = { comments, endpoint, anchors };
+    return <Suspense fallback={<RfpConversationView {...props} />}>
+      <RfpConversation {...props} />
+    </Suspense>;
+  }
   const count = countComments(comments);
   return (
     <section id="conversation" aria-labelledby="conversation-title" className="scroll-mt-20 mt-12 sm:mt-16 pt-8 sm:pt-10 border-t border-rule">

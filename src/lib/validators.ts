@@ -109,6 +109,10 @@ export const createCommentSchema = z.object({
   parentId: z.string().uuid().optional(),
 });
 
+export const createRfpCommentSchema = createCommentSchema.extend({
+  anchor: z.string().min(1).nullable().optional(),
+});
+
 export type CreatePaperInput = z.infer<typeof createPaperSchema>;
 export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
 export type CreateCommentInput = z.infer<typeof createCommentSchema>;
