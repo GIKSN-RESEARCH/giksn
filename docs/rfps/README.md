@@ -4,6 +4,8 @@ Sign in at `/admin`, open **RFPs** and choose **Add RFP**. Enter the project, re
 
 For an existing RFP, choose **Edit** in its row. Use **Hide RFP** to take it off the public site or **Show RFP** to publish it again. Private entries stay in the dashboard.
 
+The Vercel build applies the catalogue migrations. On a fresh database these add one inference engine RFP and twenty ThinkGraph RFPs. The reserved numbers appear as drafts until an editor supplies their titles and designs. Reader proposals and replies start empty.
+
 Use **Draft**, **Open for proposals**, **Final comment**, **Accepted** or **Closed** to describe the review stage. The starter designation labels early drafts for discussion. Add an area, build estimate and comma-separated skills to help readers find work. Opening and closing dates are optional and inclusive, using UTC. The site accepts build proposals only for a published RFP during its open window.
 
 ## Writing the design

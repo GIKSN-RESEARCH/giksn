@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import test from "node:test";
-import { eq } from "drizzle-orm";
+import { eq, sql, TransactionRollbackError } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import { admins, comments, news, papers, products, programs, rfps } from "../src/db/schema";
+import journal from "../drizzle/meta/_journal.json";
+import { admins, comments, news, papers, products, programs, rfpProposals, rfps } from "../src/db/schema";
 import { kindSchema, productStatusSchema } from "../src/lib/validators";
 import { kindLabel } from "../src/lib/papers";
+import { rfpAuthor } from "../src/lib/rfps/author";
 import { addComment, getPaperBySlug, getRfpAnchorCounts, getRfpDiscussion, getRfpReplyCounts, InvalidReplyError } from "../src/db/queries";
 
 import { createRfp, getRfp, getRfps, listAdminRfps, listOffersForReview, reviewOffer, submitOffer, updateRfp } from "../src/db/rfps";
@@ -39,7 +41,63 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       env: { ...process.env, DATABASE_URL: url },
       timeout: 30_000,
     });
+    await t.test("the catalogue upgrade preserves edited and private RFPs and occupied URLs", async () => {
+      const index = journal.entries.findIndex(entry => entry.tag === "0018_complete_rfp_catalogue");
+      assert.ok(index > 0, "The release migration must be present in the Drizzle journal.");
+      // Leave an empty database for the normal deployment command after exercising this upgrade.
+      await assert.rejects(db.transaction(async tx => {
+        for (const migration of migrations.slice(0, index)) {
+          for (const statement of migration.sql) await tx.execute(sql.raw(statement));
+        }
+        const [runtime, custom, occupant] = await tx.insert(rfps).values([
+          { slug: "thinkgraph-0006-graph-runtime", project: "thinkgraph", filename: "0006-graph-runtime.md",
+            publicSlug: "graph-runtime", listed: false, revision: 7,
+            markdown: "# RFP 0006: Editor's title\n\n- Author: @preview-editor\n\n## Summary\n\nA note about @preview-editor.",
+            history: [{date: "2026-11-29", message: "Editorial review"}] },
+          { slug: "thinkgraph-0015-custom", project: "thinkgraph", filename: "0015-custom.md",
+            publicSlug: "custom", listed: false, revision: 4, markdown: "# RFP 0015: My private design" },
+          { slug: "inference-9999-retrieval", project: "inference", filename: "9999-retrieval.md",
+            publicSlug: "retrieval", listed: true, markdown: "# RFP 9999: An editor's retrieval proposal" },
+        ]).returning();
+        const [reply] = await tx.insert(comments).values({
+          rfpSlug: runtime.slug, author: "Contributor", handle: "reader", body: "A reply to preserve.",
+        }).returning();
+        const applyContent = async () => {
+          for (const statement of migrations[index].sql) await tx.execute(sql.raw(statement));
+        };
+        await applyContent();
+        const readRows = () => tx.select().from(rfps).orderBy(rfps.slug);
+        const first = await readRows();
+        await applyContent();
+        assert.deepEqual(await readRows(), first, "Replaying the SQL must not overwrite editorial changes.");
+        const rows = new Map(first.map(row => [row.slug, row]));
+        assert.deepEqual(rows.get(custom.slug), custom);
+        assert.deepEqual(rows.get(occupant.slug), occupant);
+        assert.deepEqual(rows.get(runtime.slug), { ...runtime, revision: 8,
+          markdown: runtime.markdown.replace("- Author: @preview-editor", "- Author: @siddharthmanjul") });
+        assert.equal(rows.get("thinkgraph-0005-retrieval")?.publicSlug, "thinkgraph-retrieval");
+        for (const number of ["0007", "0008", "0009", "0016"]) {
+          assert.equal(first.find(row => row.project === "thinkgraph" && row.filename.startsWith(number))?.listed, false,
+            "Public RFPs cannot depend on a private entry.");
+        }
+        assert.deepEqual(await tx.select().from(comments), [reply]);
+        tx.rollback();
+      }), TransactionRollbackError);
+    });
     await migrate();
+
+    await t.test("fresh deployment publishes the complete editorial catalogue without reader fixtures", async () => {
+      const catalogue = await getRfps();
+      const references = ["IE-0001", ...Array.from({ length: 20 }, (_, i) => "TG-" + String(i + 1).padStart(4, "0"))];
+      assert.deepEqual(catalogue.map(r => r.id), references);
+      const runtime = await getRfp("graph-runtime");
+      assert.equal(runtime?.id, "TG-0006");
+      assert.equal(runtime.author, "siddharthmanjul");
+      assert.equal((await rfpAuthor(runtime.author))?.name, "Siddharth Manjul");
+      assert.equal((await db.select().from(rfpProposals)).length, 0);
+      assert.equal((await db.select().from(comments)).length, 0);
+      assert.equal((await db.select().from(admins)).length, 0);
+    });
 
     // Selecting through the current ORM schema checks every expected column.
     for (const table of [admins, comments, news, papers, products, programs, rfps]) {
@@ -140,10 +198,11 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
     });
 
     await t.test("the catalogue publishes starter drafts once and preserves editorial work and conversations", async () => {
-      const starters = await listAdminRfps();
+      const catalogue = await listAdminRfps();
+      const starters = catalogue.filter(r => r.starter);
       assert.deepEqual(starters.map(r => r.id), ["IE-0001", "TG-0001", "TG-0002"]);
       assert.ok(starters.every(r => r.listed && r.revision === 1 && r.markdown.includes("- Starter: yes")));
-      assert.deepEqual((await getRfps()).map(r => r.slug), starters.map(r => r.slug));
+      assert.deepEqual((await getRfps()).map(r => r.slug), catalogue.map(r => r.slug));
 
       const types = starters.find(r => r.id === "TG-0001")!;
       const checkpoints = starters.find(r => r.id === "TG-0002")!;
@@ -154,12 +213,12 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       await assert.rejects(updateRfp(checkpoints.slug, { markdown: absent, revision: 1 }), { status: 400 });
 
       const input = {
-        project: "thinkgraph" as const, filename: "0003-editor-example.md", listed: false,
-        markdown: "# RFP 0003: Editor example\n\n## Summary\n\nAn independent design.",
+        project: "thinkgraph" as const, filename: "9003-editor-example.md", listed: false,
+        markdown: "# RFP 9003: Editor example\n\n## Summary\n\nAn independent design.",
       };
       // Two concurrent requests for the same reference but different URL suffixes.
       const creations = await Promise.allSettled([
-        createRfp(input), createRfp({ ...input, filename: "0003-other-title.md" }),
+        createRfp(input), createRfp({ ...input, filename: "9003-other-title.md" }),
       ]);
       const successes = creations.filter(r => r.status === "fulfilled");
       assert.equal(successes.length, 1);
@@ -168,7 +227,7 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       assert.equal(await getRfp(entry.slug), undefined);
       const comment = { author: "Test", handle: "test", body: "Discussion attached to a stable URL." };
       await assert.rejects(addComment({ rfpSlug: entry.slug }, comment), { status: 404 });
-      await assert.rejects(updateRfp(entry.slug, { revision: 1, markdown: "# RFP 0003: No summary", listed: true }), { status: 400 });
+      await assert.rejects(updateRfp(entry.slug, { revision: 1, markdown: "# RFP 9003: No summary", listed: true }), { status: 400 });
 
       const publication = await updateRfp(entry.slug, { listed: true, revision: 1 });
       const reply = await addComment({ rfpSlug: entry.slug }, comment);
@@ -194,7 +253,7 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       const original = await getRfp("thinkgraph-0001");
       assert.equal(original?.slug, "typed-messages");
       assert.equal((await getRfp(original!.storageSlug))?.slug, original?.slug);
-      assert.deepEqual(original?.unblocks, ["TG-0002"]);
+      assert.deepEqual(original?.unblocks.toSorted(), ["TG-0002", "TG-0006"]);
       const markdown = "# RFP 0020: Message types\n- Status: Open for proposals\n\n## Overview\n\nBuild a schema.";
       const record = await createRfp({ project: "inference", filename: "0020-typed-messages.md", markdown, listed: true });
       assert.equal(record.slug, "inference-typed-messages");

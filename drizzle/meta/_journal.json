@@ -127,6 +127,13 @@
       "when": 1796040000004,
       "tag": "0017_rfp_reply_anchors",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796040000005,
+      "tag": "0018_complete_rfp_catalogue",
+      "breakpoints": true
     }
   ]
 }
