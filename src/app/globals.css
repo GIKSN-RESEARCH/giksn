@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
 @font-face {
   font-family: "Blanka";
@@ -16,6 +17,8 @@
 }
 
 :root {
+  --font-space-grotesk: "Space Grotesk", "Space Grotesk Fallback";
+  --font-ubuntu: "Ubuntu", "Ubuntu Fallback";
   --paper: #ffffff;
   --ink: #281e32;
   --ink-soft: #5b5263;

@@ -1,29 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Space_Grotesk, Ubuntu } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@/components/Analytics";
 import { ConsentBanner } from "@/components/ConsentBanner";
-
-// Only the weights actually referenced across the codebase are loaded.
-// A codebase scan shows 400 (default), 500 (font-medium) and 600
-// (font-semibold) in use; nothing uses 300, 700 or 800.
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-  preload: true,
-  adjustFontFallback: true,
-});
-
-const ubuntu = Ubuntu({
-  variable: "--font-ubuntu",
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  display: "swap",
-  preload: true,
-  adjustFontFallback: true,
-});
 
 const siteTitle =
   "GIKSN Research · Rebuilding the AI stack in Rust, in public";
@@ -66,11 +44,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${spaceGrotesk.variable} ${ubuntu.variable} h-full antialiased`}
-    >
+    <html lang="en" className="h-full antialiased">
       <head>
+        {[
+          "/fonts/space-grotesk/latin-wght.woff2",
+          "/fonts/ubuntu/latin-400.woff2",
+          "/fonts/ubuntu/latin-500.woff2",
+        ].map((href) => (
+          <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="anonymous" />
+        ))}
         {/* Preload the display face used for the top wordmark so it is not
             waiting on a paint after fonts.css resolves. */}
         <link
