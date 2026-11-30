@@ -371,3 +371,29 @@ input, textarea, select, button {
     animation: none;
   }
 }
+
+/* Syntax roles use the same ink and accent as the surrounding paper. */
+.rfp-prose :is(.code-block-lang, blockquote .kicker) {
+  color: var(--ink-soft);
+}
+
+.rfp-prose :is(.hljs-keyword, .hljs-type, .hljs-literal, .hljs-selector-tag) {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.rfp-prose :is(.hljs-string, .hljs-attr, .hljs-number, .hljs-built_in) {
+  color: var(--accent-deep);
+}
+
+.rfp-prose :is(.hljs-comment, .hljs-quote) {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.rfp-diagram svg {
+  display: block;
+  max-width: none;
+  margin-inline: auto;
+  filter: grayscale(1);
+}

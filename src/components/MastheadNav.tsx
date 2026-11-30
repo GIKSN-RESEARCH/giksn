@@ -14,6 +14,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/about", label: "About" },
+  { href: "/rfps", label: "RFPs" },
   { href: RINNE_SITE_URL, label: "Rinne", external: true },
   { href: "/submit", label: "Submit a paper" },
 ];

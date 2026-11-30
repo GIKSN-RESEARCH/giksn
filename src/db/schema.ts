@@ -12,6 +12,7 @@ import {
   varchar,
   uniqueIndex,
   index,
+  check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -106,9 +107,8 @@ export const comments = pgTable(
   "comments",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    paperId: uuid("paper_id")
-      .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
+    paperId: uuid("paper_id").references(() => papers.id, { onDelete: "cascade" }),
+    rfpSlug: text("rfp_slug"),
     parentId: uuid("parent_id").references((): AnyPgColumn => comments.id, {
       onDelete: "cascade",
     }),
@@ -122,6 +122,8 @@ export const comments = pgTable(
   (t) => ({
     byPaper: index("comments_paper_idx").on(t.paperId),
     byParent: index("comments_parent_idx").on(t.parentId),
+    byRfp: index("comments_rfp_idx").on(t.rfpSlug).where(sql`${t.rfpSlug} is not null`),
+    subject: check("comments_one_subject", sql`num_nonnulls(${t.paperId}, ${t.rfpSlug}) = 1`),
   })
 );
 

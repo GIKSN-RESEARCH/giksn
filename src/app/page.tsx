@@ -16,6 +16,7 @@ import {
   shortDate,
   type Paper,
 } from "@/lib/papers";
+import type { Product } from "@/lib/products";
 import { newsHrefIsExternal, type NewsItem } from "@/lib/news";
 import {
   listNewsPublic,
@@ -116,6 +117,7 @@ export default async function HomePage() {
             </div>
 
             <SectionsBlock papers={papersOnly} />
+            {PRODUCTS.length > 0 && <Bench products={PRODUCTS} />}
 
             <div>
               <div className="kicker mb-3">Categories</div>
@@ -221,39 +223,7 @@ export default async function HomePage() {
           <aside className="col-span-12 md:col-span-3 min-w-0 md:border-l md:border-rule md:pl-8">
             {PRODUCTS.length > 0 && (
               <>
-                <div className="flex items-baseline justify-between mb-3">
-                  <div className="kicker">On the bench</div>
-                  <Link
-                    href="/products"
-                    className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent hover:text-accent-deep transition-colors"
-                  >
-                    See all →
-                  </Link>
-                </div>
-                <ul className="space-y-3 mb-8">
-                  {PRODUCTS.slice(0, 4).map((product) => (
-                    <li
-                      key={product.slug}
-                      className="border-b border-rule-soft pb-3 last:border-b-0"
-                    >
-                      <Link
-                        href="/products"
-                        className="block hover:text-accent transition-colors"
-                      >
-                        <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent mb-1">
-                          {product.status}
-                          {product.version ? ` · v${product.version}` : ""}
-                        </div>
-                        <div className="text-[13px] text-ink leading-tight font-display font-medium">
-                          {product.name}
-                        </div>
-                        <div className="text-[11.5px] text-ink-soft leading-snug mt-1">
-                          {product.tagline}
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <Bench products={PRODUCTS} />
                 <div className="divider-dashed mb-8" />
               </>
             )}
@@ -288,6 +258,51 @@ export default async function HomePage() {
       </main>
       <Footer />
     </>
+  );
+}
+
+function Bench({ products }: { products: Product[] }) {
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-3">
+        <div className="kicker">On the bench</div>
+        <Link
+          href="/products"
+          className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent hover:text-accent-deep transition-colors"
+        >
+          See all →
+        </Link>
+      </div>
+      <ul className="space-y-3 mb-8">
+        {products.slice(0, 4).map((product) => (
+          <li
+            key={product.slug}
+            className="border-b border-rule-soft pb-3 last:border-b-0"
+          >
+            <Link
+              href="/products"
+              className="block hover:text-accent transition-colors"
+            >
+              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent mb-1">
+                {product.status}
+                {product.version ? ` · v${product.version}` : ""}
+              </div>
+              <div className="text-[13px] text-ink leading-tight font-display font-medium">
+                {product.name}
+              </div>
+              <div className="text-[11.5px] text-ink-soft leading-snug mt-1">
+                {product.tagline}
+              </div>
+            </Link>
+            {product.slug === "rust-agent-framework" && (
+              <Link href="/rfps?project=thinkgraph" className="mt-2 inline-block link-underline text-accent-deep font-mono text-[11px] uppercase tracking-[0.14em]">
+                Read its RFPs →
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

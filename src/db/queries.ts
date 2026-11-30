@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, max, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, max, ne, sql } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 
 import { db } from "./index";
@@ -24,6 +24,7 @@ import {
   type ProgramStatus,
 } from "@/lib/programs";
 import type { NewsItem } from "@/lib/news";
+import type { CreateCommentInput } from "@/lib/validators";
 import type {
   CommentRow,
   PaperRow,
@@ -103,6 +104,7 @@ async function loadDiscussionsByPaperIds(
 
   const grouped = new Map<string, CommentRow[]>();
   rows.forEach((r) => {
+    if (r.paperId === null) return;
     const list = grouped.get(r.paperId) ?? [];
     list.push(r);
     grouped.set(r.paperId, list);
@@ -318,28 +320,46 @@ export async function deletePaper(
   return result.length > 0;
 }
 
+export async function getRfpDiscussion(slug: string): Promise<Comment[]> {
+  const rows = await db.select().from(comments)
+    .where(eq(comments.rfpSlug, slug))
+    .orderBy(asc(comments.createdAt), asc(comments.id));
+  return buildThread(rows);
+}
+
+export async function getRfpReplyCounts(): Promise<Record<string, number>> {
+  const rows = await db.select({ slug: comments.rfpSlug, total: count() })
+    .from(comments)
+    .where(isNotNull(comments.rfpSlug))
+    .groupBy(comments.rfpSlug);
+  return Object.fromEntries(rows.map(({ slug, total }) => [slug, total]));
+}
+
+type CommentSubject = { paperId: string } | { rfpSlug: string };
+export class InvalidReplyError extends Error {}
+
 export async function addComment(
-  paperId: string,
-  input: { author: string; handle: string; body: string; parentId?: string }
+  subject: CommentSubject,
+  input: CreateCommentInput
 ): Promise<CommentRow> {
   return await db.transaction(async (tx) => {
     if (input.parentId) {
+      const sameThread = "paperId" in subject
+        ? eq(comments.paperId, subject.paperId)
+        : eq(comments.rfpSlug, subject.rfpSlug);
       const [parent] = await tx
-        .select({ id: comments.id, parent: comments.parentId, paper: comments.paperId })
+        .select({ parentId: comments.parentId })
         .from(comments)
-        .where(eq(comments.id, input.parentId))
+        .where(and(eq(comments.id, input.parentId), sameThread))
         .limit(1);
-      if (!parent) throw new Error("Parent comment not found");
-      if (parent.paper !== paperId)
-        throw new Error("Parent comment does not belong to this paper");
-      if (parent.parent)
-        throw new Error("Replies are limited to one level deep");
+      if (!parent) throw new InvalidReplyError("Parent comment not found in this conversation.");
+      if (parent.parentId) throw new InvalidReplyError("Replies are limited to one level deep.");
     }
 
     const [row] = await tx
       .insert(comments)
       .values({
-        paperId,
+        ...subject,
         parentId: input.parentId ?? null,
         author: input.author,
         handle: input.handle,
@@ -347,10 +367,11 @@ export async function addComment(
       })
       .returning();
 
-    await tx
-      .update(papers)
-      .set({ updated: new Date() })
-      .where(eq(papers.id, paperId));
+    if ("paperId" in subject) {
+      await tx.update(papers)
+        .set({ updated: new Date() })
+        .where(eq(papers.id, subject.paperId));
+    }
 
     return row;
   });

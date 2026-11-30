@@ -21,6 +21,10 @@ export type Comment = {
   replies?: Comment[];
 };
 
+export function countComments(comments: Comment[]): number {
+  return comments.reduce((total, comment) => total + 1 + (comment.replies?.length ?? 0), 0);
+}
+
 export type Paper = {
   number: number;
   category: Category;

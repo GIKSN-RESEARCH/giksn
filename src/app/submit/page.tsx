@@ -45,7 +45,7 @@ export default async function SubmitPage({
           </div>
         </header>
 
-        <div className="grid grid-cols-12 gap-8 md:gap-10 pt-8 sm:pt-12">
+        <div className="grid grid-cols-12 gap-y-8 md:gap-10 pt-8 sm:pt-12">
           <section className="col-span-12 md:col-span-8">
             <SubmitForm initialType={initialType} />
           </section>

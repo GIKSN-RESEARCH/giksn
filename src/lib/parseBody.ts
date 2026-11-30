@@ -248,7 +248,6 @@ function isTableStart(lines: string[], i: number): boolean {
   const line = lines[i];
   if (!line.includes("|")) return false;
   const cells = splitTableRow(line);
-  if (cells.length < 2) return false;
   if (i + 1 < lines.length && isTableSeparator(lines[i + 1])) return true;
   return cells.length >= 2 && line.trim().startsWith("|");
 }
@@ -260,13 +259,13 @@ function isTableSeparator(line: string): boolean {
     .replace(/^\|/, "")
     .replace(/\|$/, "")
     .split("|")
-    .every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
+    .every((cell) => /^:?-+:?$/.test(cell.trim()));
 }
 
 function splitTableRow(line: string): string[] {
   const trimmed = line.trim();
-  const inner = trimmed.replace(/^\|/, "").replace(/\|$/, "");
-  return inner.split("|").map((c) => c.trim());
+  const inner = trimmed.replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  return inner.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
 }
 
 function parseAlignments(separator: string): ("left" | "center" | "right")[] {
@@ -300,7 +299,10 @@ function parseTable(
 
   const headers = splitTableRow(tableLines[0]);
   const align = parseAlignments(tableLines[1]);
-  const rows = tableLines.slice(2).map(splitTableRow);
+  const rows = tableLines.slice(2).map((line) => {
+    const cells = splitTableRow(line);
+    return headers.map((_, index) => cells[index] ?? "");
+  });
 
   return {
     block: { type: "table", headers, rows, align },

@@ -3,7 +3,8 @@
   "buildCommand": "npm run db:migrate && npm run build",
   "git": {
     "deploymentEnabled": {
-      "content/rust-stack-reposition": false
+      "content/rust-stack-reposition": false,
+      "feature/rfp-pages": false
     }
   }
 }

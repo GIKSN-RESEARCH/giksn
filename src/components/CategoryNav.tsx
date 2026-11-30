@@ -131,7 +131,7 @@ export function CategoryNav({ active }: Props) {
                   <Link
                     href={item.href}
                     className={[
-                      "relative block py-3.5 px-3 text-center text-sm font-mono uppercase tracking-[0.14em] transition-colors overflow-hidden",
+                      "relative block py-3.5 px-1 lg:px-3 text-center text-sm font-mono uppercase tracking-[0.14em] transition-colors overflow-hidden",
                       isLast ? "" : "border-r border-rule",
                       item.accent
                         ? isActive

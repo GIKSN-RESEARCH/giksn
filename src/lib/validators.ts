@@ -103,9 +103,9 @@ export const updatePaperSchema = z
   );
 
 export const createCommentSchema = z.object({
-  author: z.string().min(2).max(120),
-  handle: z.string().min(2).max(80),
-  body: z.string().min(2).max(5000),
+  author: z.string().trim().min(2).max(120),
+  handle: z.string().trim().min(2).max(80),
+  body: z.string().trim().min(2).max(5000),
   parentId: z.string().uuid().optional(),
 });
 

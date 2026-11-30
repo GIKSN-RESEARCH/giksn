@@ -29,7 +29,7 @@ export function ProgramBlock({
       className={
         collapsed
           ? "grid grid-cols-1 md:grid-cols-[minmax(0,4fr)_1px_minmax(0,8fr)] md:gap-x-8 gap-y-6 border border-rule bg-paper p-5 sm:p-8"
-          : "grid grid-cols-12 gap-6 md:gap-10 border border-rule bg-paper p-5 sm:p-8"
+          : "grid grid-cols-12 gap-y-6 md:gap-10 border border-rule bg-paper p-5 sm:p-8"
       }
     >
       <div

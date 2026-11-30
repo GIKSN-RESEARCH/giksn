@@ -95,7 +95,7 @@ export function FilteredUpdatesList({ updates, pageSize = 12 }: Props) {
       {/* Filter bar */}
       <div className="border border-rule bg-paper mb-6 sm:mb-8">
         <div className="flex items-stretch border-b border-rule">
-          <div className="flex-1 flex items-center gap-3 px-4 py-3">
+          <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3">
             <svg
               width="16"
               height="16"
@@ -114,7 +114,7 @@ export function FilteredUpdatesList({ updates, pageSize = 12 }: Props) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search updates by title, source, or author"
-              className="flex-1 bg-transparent outline-none text-[14px] sm:text-[15px] placeholder:text-ink-faint"
+              className="flex-1 min-w-0 bg-transparent outline-none text-[14px] sm:text-[15px] placeholder:text-ink-faint"
               aria-label="Search updates"
             />
             {query && (

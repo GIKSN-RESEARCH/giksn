@@ -18,7 +18,7 @@ export async function CapitalCard() {
           The community<span className="text-accent">{""}</span>
         </h2>
 
-        <div className="grid grid-cols-12 gap-8 md:gap-0">
+        <div className="grid grid-cols-12 gap-y-8 md:gap-0">
           {rinne && (
             <div className="col-span-12 md:col-span-6 md:px-8 lg:px-10 md:border-r md:border-rule flex flex-col items-center text-center">
               <div className="kicker mb-3">The product</div>
@@ -75,7 +75,7 @@ export async function CapitalCard() {
               Join on <span className="text-accent">Telegram</span>
             </h3>
             <p className="text-[14px] sm:text-[15px] leading-[1.7] text-ink-soft max-w-[52ch] mx-auto">
-              Discussion, working groups and research in progress happen here, including the working groups for the Rust agent framework and the inference engine. Public channels are open to anyone. Private channels need an application so contributors can be vetted.
+              Discussion, working groups and research in progress happen here, including the working groups for ThinkGraph and the inference engine. Public channels are open to anyone. Private channels need an application so contributors can be vetted.
             </p>
             <div className="mt-5 sm:mt-6 flex flex-col items-center gap-3">
               <a

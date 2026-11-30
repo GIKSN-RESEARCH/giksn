@@ -12,6 +12,7 @@ import {
   type Paper,
   type Status,
 } from "@/lib/papers";
+import { FilterRow, filterChipClass } from "./FilterRow";
 import { PaperRow } from "@/components/PaperRow";
 
 type SortKey = "recent" | "oldest" | "most-replies" | "reference";
@@ -183,7 +184,7 @@ export function FilteredPapersList({
       <div className="border border-rule bg-paper mb-6 sm:mb-8">
         {/* Search input + mobile toggle */}
         <div className="flex items-stretch border-b border-rule">
-          <div className="flex-1 flex items-center gap-3 px-4 py-3">
+          <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3">
             <svg
               width="16"
               height="16"
@@ -206,7 +207,7 @@ export function FilteredPapersList({
                   ? "Search this sector"
                   : "Search papers and updates by title, abstract, or author"
               }
-              className="flex-1 bg-transparent outline-none text-[14px] sm:text-[15px] placeholder:text-ink-faint"
+              className="flex-1 min-w-0 bg-transparent outline-none text-[14px] sm:text-[15px] placeholder:text-ink-faint"
               aria-label="Search"
             />
             {query && (
@@ -395,23 +396,6 @@ export function FilteredPapersList({
   );
 }
 
-function FilterRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="border-b border-rule-soft px-4 py-3 flex items-center gap-3 flex-wrap">
-      <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint w-16 sm:w-20 flex-shrink-0">
-        {label}
-      </span>
-      <div className="flex items-center gap-1.5 flex-wrap">{children}</div>
-    </div>
-  );
-}
-
 function FilterChip({
   active,
   onClick,
@@ -425,12 +409,7 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={[
-        "px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.12em] border transition-colors",
-        active
-          ? "bg-accent !text-white border-accent"
-          : "border-rule text-ink-soft hover:border-accent hover:text-accent",
-      ].join(" ")}
+      className={filterChipClass(active)}
       aria-pressed={active}
     >
       {children}

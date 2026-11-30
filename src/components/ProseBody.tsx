@@ -29,38 +29,40 @@ export function ProseBody({ sections }: { sections: PaperSection[] }) {
   );
 }
 
-function BodyBlockView({
+export function BodyBlockView({
   block,
   dropcap,
+  inline = renderInline,
 }: {
   block: BodyBlock;
   dropcap?: boolean;
+  inline?: typeof renderInline;
 }) {
   switch (block.type) {
     case "paragraph":
       return (
         <p className={dropcap ? "dropcap" : undefined}>
-          {renderInline(block.text)}
+          {inline(block.text)}
         </p>
       );
     case "list":
       return (
         <ul>
           {block.items.map((li, j) => (
-            <li key={j}>{renderInline(li)}</li>
+            <li key={j}>{inline(li)}</li>
           ))}
         </ul>
       );
     case "pullquote":
-      return <blockquote>{renderInline(block.text)}</blockquote>;
+      return <blockquote>{inline(block.text)}</blockquote>;
     case "heading":
       if (block.level === 4) {
-        return <h4>{renderInline(block.text)}</h4>;
+        return <h4>{inline(block.text)}</h4>;
       }
       if (block.level === 3) {
-        return <h3>{renderInline(block.text)}</h3>;
+        return <h3>{inline(block.text)}</h3>;
       }
-      return <h2 className="!mt-[1.4em]">{renderInline(block.text)}</h2>;
+      return <h2 className="!mt-[1.4em]">{inline(block.text)}</h2>;
     case "code":
       return (
         <div className="code-block">
@@ -83,7 +85,7 @@ function BodyBlockView({
                     key={j}
                     style={{ textAlign: block.align?.[j] ?? "left" }}
                   >
-                    {renderInline(cell)}
+                    {inline(cell)}
                   </th>
                 ))}
               </tr>
@@ -96,7 +98,7 @@ function BodyBlockView({
                       key={ci}
                       style={{ textAlign: block.align?.[ci] ?? "left" }}
                     >
-                      {renderInline(cell)}
+                      {inline(cell)}
                     </td>
                   ))}
                 </tr>

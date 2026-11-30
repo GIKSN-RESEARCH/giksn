@@ -1,21 +1,20 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import type { Category } from "@/lib/papers";
 import { InlinePreview, PreviewTabs } from "@/components/BodyPreview";
 
 type Props = {
-  category: Category;
-  slug: string;
+  endpoint: string;
   parentId?: string;
   onPosted?: () => void;
   compact?: boolean;
 };
 
-export function CommentForm({ category, slug, parentId, onPosted, compact }: Props) {
+export function CommentForm({ endpoint, parentId, onPosted, compact }: Props) {
   const router = useRouter();
+  const bodyId = useId();
   const [, startTransition] = useTransition();
   const [author, setAuthor] = useState("");
   const [handle, setHandle] = useState("");
@@ -31,7 +30,7 @@ export function CommentForm({ category, slug, parentId, onPosted, compact }: Pro
 
     try {
       const res = await fetch(
-        `/api/papers/${category.toLowerCase()}/${encodeURIComponent(slug)}/comments`,
+        endpoint,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -119,13 +118,14 @@ export function CommentForm({ category, slug, parentId, onPosted, compact }: Pro
           </label>
         </div>
         <div>
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+          <label htmlFor={bodyId} className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">
             {parentId ? "Your reply" : "Reply"}
-          </span>
+          </label>
           <div className="mt-1">
             <PreviewTabs mode={mode} onChange={setMode} />
             {mode === "write" ? (
               <textarea
+                id={bodyId}
                 rows={parentId ? 4 : 6}
                 required
                 minLength={2}
@@ -147,7 +147,7 @@ export function CommentForm({ category, slug, parentId, onPosted, compact }: Pro
           </p>
         </div>
         {error && (
-          <div className="border border-accent/60 bg-accent-wash p-3 text-[13px] text-ink">
+          <div role="alert" className="border border-accent/60 bg-accent-wash p-3 text-[13px] text-ink">
             {error}
           </div>
         )}

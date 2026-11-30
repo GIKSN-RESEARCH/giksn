@@ -2,18 +2,17 @@
 
 import { useState } from "react";
 
-import type { Category, Comment } from "@/lib/papers";
+import type { Comment } from "@/lib/papers";
 import { formatDate } from "@/lib/papers";
 import { renderInline } from "@/lib/inlineMarkdown";
-import { CommentForm } from "@/app/[category]/[slug]/CommentForm";
+import { CommentForm } from "./CommentForm";
 
 type Props = {
   comments: Comment[];
-  category: Category;
-  slug: string;
+  endpoint: string;
 };
 
-export function CommentThread({ comments, category, slug }: Props) {
+export function CommentThread({ comments, endpoint }: Props) {
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
 
   if (!comments.length) {
@@ -39,8 +38,7 @@ export function CommentThread({ comments, category, slug }: Props) {
           {replyingTo === c.id && (
             <div className="mt-4 md:pl-[16.6667%]">
               <CommentForm
-                category={category}
-                slug={slug}
+                endpoint={endpoint}
                 parentId={c.id}
                 onPosted={() => setReplyingTo(null)}
                 compact
@@ -87,7 +85,7 @@ function CommentItem({
     : String(index).padStart(2, "0");
 
   return (
-    <div className="grid grid-cols-12 gap-3 md:gap-4">
+    <div className="grid grid-cols-12 gap-3 md:gap-4 wrap-anywhere">
       <div className="col-span-12 md:col-span-2 md:text-right flex md:block items-baseline gap-3 flex-wrap">
         <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
           §{ref}
@@ -103,7 +101,7 @@ function CommentItem({
         </div>
       </div>
       <div className="col-span-12 md:col-span-10">
-        <p className={`text-[15px] sm:text-[15.5px] leading-[1.7] text-ink ${reply ? "" : ""}`}>
+        <p className="text-[15px] sm:text-[15.5px] leading-[1.7] text-ink">
           {renderInline(comment.body)}
         </p>
         {!reply && onReply && (
