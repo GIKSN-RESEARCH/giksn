@@ -371,3 +371,71 @@ input, textarea, select, button {
     animation: none;
   }
 }
+
+/* Syntax roles use the same ink and accent as the surrounding paper. */
+.rfp-prose :is(.code-block-lang, blockquote .kicker) {
+  color: var(--ink-soft);
+}
+
+.rfp-prose :is(.hljs-keyword, .hljs-type, .hljs-literal, .hljs-selector-tag) {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.rfp-prose :is(.hljs-string, .hljs-attr, .hljs-number, .hljs-built_in) {
+  color: var(--accent-deep);
+}
+
+.rfp-prose :is(.hljs-comment, .hljs-quote) {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.rfp-diagram svg {
+  display: block;
+  max-width: none;
+  margin-inline: auto;
+}
+
+
+.rfp-prose h2.rfp-section-heading {
+  margin-top: clamp(2rem, 5vw, 3.5rem);
+  font-size: clamp(1.4rem, 2.2vw, 1.75rem);
+  line-height: 1.22;
+}
+
+.rfp-prose h3.rfp-section-heading {
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+
+.rfp-prose .rfp-callout {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  padding: 1em;
+  border: 0;
+  background: var(--tint);
+  font: inherit;
+  line-height: 1.65;
+}
+
+.rfp-prose .rfp-optional li::before { color: var(--ink-faint); }
+
+.rfp-prose .rfp-resources li {
+  padding: 0.65em 0;
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+.rfp-prose .rfp-resources li::before { content: none; }
+.rfp-prose .rfp-resources a { display: inline-block; padding-block: 0.35em; }
+
+.rfp-prose .rfp-figure { background: var(--paper); }
+.rfp-prose .rfp-figure pre { background: var(--tint); }
+.rfp-prose .rfp-diagram .node.accent :is(rect, polygon, circle, path) {
+  fill: var(--accent-wash) !important;
+  stroke: var(--accent-deep) !important;
+}
+
+@media (max-width: 639px) {
+  .rfp-prose .prose-table { min-width: 32rem; }
+}

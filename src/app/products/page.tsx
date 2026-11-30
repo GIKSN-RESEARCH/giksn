@@ -80,7 +80,7 @@ function ProductBlock({ product, index }: { product: Product; index: number }) {
     : null;
 
   return (
-    <article className="grid grid-cols-12 gap-6 md:gap-10 border border-rule bg-paper p-5 sm:p-8">
+    <article className="grid grid-cols-12 gap-y-6 md:gap-10 border border-rule bg-paper p-5 sm:p-8">
       <div className="col-span-12 md:col-span-4 min-w-0">
         <div className="flex items-baseline gap-3 mb-3 flex-wrap">
           <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-accent">

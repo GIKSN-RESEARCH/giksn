@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 
 import { error, json, requireAdmin } from "@/lib/api";
+import { revalidateRfps } from "@/lib/rfps/revalidate";
 import { NEWS_TAG, PAPERS_TAG, PRODUCTS_TAG, PROGRAMS_TAG } from "@/db/queries";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
     revalidateTag(PRODUCTS_TAG, "default");
     revalidateTag(PROGRAMS_TAG, "default");
     revalidateTag(NEWS_TAG, "default");
+    revalidateRfps();
     return json({
       ok: true,
       tags: [PAPERS_TAG, PRODUCTS_TAG, PROGRAMS_TAG, NEWS_TAG],

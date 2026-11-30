@@ -9,7 +9,7 @@ Every layer ships as open source with a paper explaining how it works and where 
 Two halves of the stack run in parallel today.
 
 - **Inference engine.** A Qwen3 forward pass on the CPU, then CUDA kernels, a paged KV cache, continuous batching, quantization, speculative decoding and an OpenAI-compatible server.
-- **Agent framework.** Typed messages and tools, chains, a stateful graph runtime with checkpoints and interrupts and an agent server. A Go implementation follows.
+- **ThinkGraph.** A durable agent framework in Rust. Typed messages and tools, chains, a stateful graph runtime with checkpoints and interrupts and an agent server. A Go implementation follows.
 
 Each piece is tested against a reference implementation before it counts as done. The write-ups become the record.
 
@@ -39,6 +39,7 @@ Kinds: `Original` (new research), `Survey` (synthesis of an existing subfield) o
 ## What you can do
 
 - **Read** every paper without an account.
+- **Discuss designs** in the RFP catalogue. Editors can create and publish proposals in the admin dashboard. [RFP editor guide](docs/rfps/README.md)
 - **Comment** on any paper's discussion thread.
 - **Submit** your own paper or a lab update through the public submission form. Everything lands as `Research` and an editor sets the category.
 - **Follow** the products page for what the lab has actually shipped.

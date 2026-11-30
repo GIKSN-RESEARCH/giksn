@@ -17,7 +17,7 @@ function FooterInner() {
     <footer className="border-t border-rule">
       <div className="border-t-[3px] border-accent" />
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-10 sm:py-12">
-        <div className="grid grid-cols-12 gap-8 sm:gap-8">
+        <div className="grid grid-cols-12 gap-y-8 md:gap-x-8">
           <div className="col-span-12 md:col-span-4">
             <Link
               href="/"
@@ -61,6 +61,11 @@ function FooterInner() {
               <li>
                 <Link href="/about" className="text-[14px] link-underline">
                   About the lab
+                </Link>
+              </li>
+              <li>
+                <Link href="/rfps" className="text-[14px] link-underline">
+                  RFPs
                 </Link>
               </li>
               <li>

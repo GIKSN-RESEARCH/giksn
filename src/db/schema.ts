@@ -12,10 +12,12 @@ import {
   varchar,
   uniqueIndex,
   index,
+  check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 import type { PaperSection } from "@/lib/papers";
+import type { ProposalState, Rfp } from "../lib/rfps/types";
 import type { ProductInstall, ProductLink, ProductPaperRef } from "@/lib/products";
 
 export const categoryEnum = pgEnum("category", [
@@ -102,13 +104,53 @@ export const admins = pgTable(
   })
 );
 
+export const rfps = pgTable(
+  "rfps",
+  {
+    slug: text("slug").primaryKey(),
+    project: text("project").notNull(),
+    filename: text("filename").notNull(),
+    publicSlug: text("public_slug").notNull(),
+    history: jsonb("history").$type<Rfp["history"]>().notNull().default(sql`'[]'::jsonb`),
+    decisionDate: date("decision_date", { mode: "string" }),
+    markdown: text("markdown").notNull(),
+    listed: boolean("listed").notNull().default(false),
+    revision: integer("revision").notNull().default(1),
+  },
+  (t) => ({
+    byPublicSlug: uniqueIndex("rfps_public_slug_uniq").on(t.publicSlug),
+    byNumber: uniqueIndex("rfps_project_number_uniq").on(t.project, sql`left(${t.filename}, 4)`),
+    validProject: check("rfps_project_check", sql`${t.project} in ('thinkgraph', 'inference')`),
+    validFilename: check("rfps_filename_check", sql`${t.filename} ~ '^[0-9]{4}-[a-z0-9]+(-[a-z0-9]+)*[.]md$'`),
+    canonicalSlug: check("rfps_slug_check", sql`${t.slug} = ${t.project} || '-' || left(${t.filename}, -3)`),
+    positiveRevision: check("rfps_revision_check", sql`${t.revision} > 0`),
+  })
+);
+
+export const rfpProposals = pgTable("rfp_proposals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  rfpSlug: text("rfp_slug").notNull().references(() => rfps.slug, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  author: text("author").notNull(),
+  availability: text("availability").notNull(),
+  scope: text("scope").notNull(),
+  approach: text("approach").notNull(),
+  milestones: text("milestones").notNull(),
+  verification: text("verification").notNull(),
+  state: text("state").$type<ProposalState>().notNull().default("New"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => ({
+  byRfp: index("rfp_proposals_rfp_created_idx").on(t.rfpSlug, t.createdAt),
+  validState: check("rfp_proposals_state_check", sql`${t.state} in ('New', 'In review', 'Accepted', 'Declined')`),
+}));
+
 export const comments = pgTable(
   "comments",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    paperId: uuid("paper_id")
-      .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
+    paperId: uuid("paper_id").references(() => papers.id, { onDelete: "cascade" }),
+    rfpSlug: text("rfp_slug").references(() => rfps.slug, { onDelete: "restrict" }),
+    anchor: text("anchor"),
     parentId: uuid("parent_id").references((): AnyPgColumn => comments.id, {
       onDelete: "cascade",
     }),
@@ -122,6 +164,9 @@ export const comments = pgTable(
   (t) => ({
     byPaper: index("comments_paper_idx").on(t.paperId),
     byParent: index("comments_parent_idx").on(t.parentId),
+    byRfp: index("comments_rfp_idx").on(t.rfpSlug).where(sql`${t.rfpSlug} is not null`),
+    rfpAnchor: check("comments_anchor_requires_rfp", sql`${t.anchor} is null or ${t.rfpSlug} is not null`),
+    subject: check("comments_one_subject", sql`num_nonnulls(${t.paperId}, ${t.rfpSlug}) = 1`),
   })
 );
 

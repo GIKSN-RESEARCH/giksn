@@ -11,6 +11,7 @@ import {
   type Kind,
 } from "@/lib/papers";
 import { parseBody } from "@/lib/parseBody";
+import { estimateReadingMinutes } from "@/lib/readingTime";
 import { BodyPreview, PreviewTabs } from "@/components/BodyPreview";
 import { EditorialSelect } from "@/components/EditorialSelect";
 import {
@@ -18,8 +19,6 @@ import {
   buildContactUrl,
   type ContactPlatform,
 } from "@/lib/contact";
-
-const READING_WORDS_PER_MIN = 220;
 
 function slugify(input: string): string {
   return input
@@ -29,11 +28,6 @@ function slugify(input: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 160);
-}
-
-function estimateReadingMinutes(text: string): number {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / READING_WORDS_PER_MIN));
 }
 
 type Status = "idle" | "submitting" | "ok" | "error";

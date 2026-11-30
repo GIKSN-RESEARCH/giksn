@@ -8,6 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test:rfps": "node --import tsx --test scripts/rfp-*.test.ts scripts/rfp-*.test.tsx",
+    "test:rfp-admin": "node --import tsx --test scripts/test-rfp-admin-http.ts",
+    "test:e2e": "playwright test",
     "test:db": "tsx --test scripts/migrations.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -20,6 +23,8 @@
   "dependencies": {
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
+    "highlight.js": "11.12.0",
+    "mermaid": "11.17.2",
     "next": "16.2.4",
     "postgres": "^3.4.9",
     "react": "19.2.4",
@@ -28,6 +33,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

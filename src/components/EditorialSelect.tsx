@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 export type EditorialSelectOption<T extends string> = {
   value: T;
@@ -10,7 +10,7 @@ export type EditorialSelectOption<T extends string> = {
 
 type Props<T extends string> = {
   value: T;
-  options: EditorialSelectOption<T>[];
+  options: readonly EditorialSelectOption<T>[];
   onChange: (next: T) => void;
   disabled?: boolean;
   width?: "auto" | "full";
@@ -25,28 +25,63 @@ export function EditorialSelect<T extends string>({
   width = "full",
   ariaLabel,
 }: Props<T>) {
-  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const open = activeIndex !== null;
+  const listId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
 
   useEffect(() => {
     if (!open) return;
-    function onDoc(e: MouseEvent) {
+    function onDoc(e: PointerEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
+        setActiveIndex(null);
       }
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
+    document.addEventListener("pointerdown", onDoc);
+    return () => document.removeEventListener("pointerdown", onDoc);
   }, [open]);
 
-  const current = options.find((o) => o.value === value) ?? options[0];
+  function choose(index: number) {
+    setActiveIndex(null);
+    const next = options[index].value;
+    if (next !== value) onChange(next);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    let next: number;
+    switch (event.key) {
+      case "ArrowDown":
+        next = activeIndex === null ? selectedIndex : Math.min(activeIndex + 1, options.length - 1);
+        break;
+      case "ArrowUp":
+        next = activeIndex === null ? selectedIndex : Math.max(activeIndex - 1, 0);
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = options.length - 1;
+        break;
+      case "Enter":
+      case " ":
+        if (activeIndex === null) return; // Opening uses the button's native click.
+        event.preventDefault();
+        choose(activeIndex);
+        return;
+      case "Escape":
+        if (open) {
+          event.preventDefault();
+          setActiveIndex(null);
+        }
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setActiveIndex(next);
+    document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
+  }
 
   return (
     <div
@@ -55,22 +90,30 @@ export function EditorialSelect<T extends string>({
     >
       <button
         type="button"
-        disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
+        role="combobox"
+        disabled={disabled || !options.length}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setActiveIndex(open ? null : selectedIndex);
+        }}
+        onKeyDown={handleKeyDown}
+        onBlur={() => setActiveIndex(null)}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={open ? `${listId}-${activeIndex}` : undefined}
         aria-label={ariaLabel}
-        className={`group flex items-center justify-between gap-3 ${
+        className={`group flex min-h-11 cursor-pointer items-center justify-between gap-3 ${
           width === "full" ? "w-full" : "min-w-[180px]"
-        } bg-paper border border-rule px-4 py-3 font-mono text-[12px] uppercase tracking-[0.14em] text-ink hover:border-accent focus:border-accent outline-none transition-colors disabled:opacity-50 ${
+        } bg-paper border border-rule px-4 py-3 text-[12px] uppercase tracking-[0.14em] text-ink hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-deep transition-colors disabled:opacity-50 ${
           open ? "border-accent" : ""
         }`}
       >
-        <span className="text-left">{current.label}</span>
+        <span className="text-left font-mono">{options[selectedIndex]?.label}</span>
         <svg
           aria-hidden
           viewBox="0 0 10 6"
-          className={`h-[6px] w-[10px] text-ink-faint group-hover:text-accent transition-transform ${
+          className={`h-[6px] w-[10px] shrink-0 text-ink-faint group-hover:text-accent transition-transform ${
             open ? "rotate-180" : ""
           }`}
           fill="none"
@@ -84,51 +127,40 @@ export function EditorialSelect<T extends string>({
 
       {open && (
         <ul
+          id={listId}
           role="listbox"
+          aria-label={ariaLabel}
+          onMouseDown={(event) => event.preventDefault()}
           className="absolute left-0 right-0 z-30 mt-1 bg-paper border border-rule shadow-[0_8px_24px_-12px_rgba(40,30,50,0.18)]"
         >
           {options.map((opt, i) => {
-            const active = opt.value === value;
+            const selected = opt.value === value;
             return (
               <li
                 key={opt.value}
+                id={`${listId}-${i}`}
                 role="option"
-                aria-selected={active}
-                className={
-                  i < options.length - 1 ? "border-b border-rule-soft" : ""
-                }
+                aria-selected={selected}
+                onClick={() => choose(i)}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 border-b border-rule-soft px-4 py-3 text-left last:border-b-0 hover:bg-tint ${
+                  i === activeIndex ? "bg-accent-wash text-accent-deep" : "text-ink"
+                }`}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    if (opt.value !== value) onChange(opt.value);
-                  }}
-                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
-                    active
-                      ? "bg-accent-wash text-accent-deep"
-                      : "text-ink hover:bg-tint"
-                  }`}
-                >
-                  <span className="flex-1 min-w-0">
-                    <span className="block font-mono text-[12px] uppercase tracking-[0.14em]">
-                      {opt.label}
-                    </span>
-                    {opt.hint && (
-                      <span className="block mt-1 font-display italic text-[12px] text-ink-soft leading-[1.45] normal-case tracking-normal">
-                        {opt.hint}
-                      </span>
-                    )}
+                <span className="flex-1 min-w-0">
+                  <span className="block font-mono text-[12px] uppercase tracking-[0.14em]">
+                    {opt.label}
                   </span>
-                  {active && (
-                    <span
-                      aria-hidden
-                      className="font-mono text-[10px] tracking-[0.16em] text-accent shrink-0 mt-0.5"
-                    >
-                      ✓
+                  {opt.hint && (
+                    <span className="block mt-1 font-display italic text-[12px] text-ink-soft leading-[1.45] normal-case tracking-normal">
+                      {opt.hint}
                     </span>
                   )}
-                </button>
+                </span>
+                {selected && (
+                  <span aria-hidden className="font-mono text-[10px] text-accent shrink-0">
+                    ✓
+                  </span>
+                )}
               </li>
             );
           })}

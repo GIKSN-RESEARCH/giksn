@@ -14,12 +14,18 @@ export type Status =
 
 export type Comment = {
   id: string;
+  anchor?: string | null;
+  parentId?: string | null;
   author: string;
   handle: string;
   date: string;
   body: string;
   replies?: Comment[];
 };
+
+export function countComments(comments: Comment[]): number {
+  return comments.reduce((total, comment) => total + 1 + (comment.replies?.length ?? 0), 0);
+}
 
 export type Paper = {
   number: number;

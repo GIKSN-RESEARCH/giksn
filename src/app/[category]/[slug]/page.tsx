@@ -4,15 +4,14 @@ import { notFound } from "next/navigation";
 import { Masthead } from "@/components/Masthead";
 import { CategoryNav } from "@/components/CategoryNav";
 import { Footer } from "@/components/Footer";
-import { CommentThread } from "@/components/CommentThread";
+import { Conversation } from "@/components/Conversation";
 import { StatusPill } from "@/components/StatusPill";
 import { KindBadge } from "@/components/KindBadge";
-import { categoryByCode, formatDate, isUpdate, kindLabel, paperRef } from "@/lib/papers";
+import { categoryByCode, countComments, formatDate, isUpdate, kindLabel, paperRef } from "@/lib/papers";
 import { getPaperBySlugPublic, listPapersPublic } from "@/db/queries";
 import { renderInline } from "@/lib/inlineMarkdown";
 import { ProseBody } from "@/components/ProseBody";
 import { parseContact } from "@/lib/contact";
-import { CommentForm } from "./CommentForm";
 
 export const revalidate = 60;
 
@@ -32,10 +31,7 @@ export default async function PaperPage({
   ]);
   if (!paper) return notFound();
 
-  const replyCount = paper.discussion.reduce(
-    (n, c) => n + 1 + (c.replies?.length ?? 0),
-    0
-  );
+  const replyCount = countComments(paper.discussion);
   const related = sameCategory
     .filter((p) => p.slug !== paper.slug)
     .slice(0, 4);
@@ -197,35 +193,10 @@ export default async function PaperPage({
           </aside>
         </article>
 
-        {/* Discussion */}
-        <section className="mt-12 sm:mt-16 pt-8 sm:pt-10 border-t border-rule">
-          <div className="flex items-end justify-between mb-2 flex-wrap gap-3">
-            <div>
-              <div className="kicker mb-2">The conversation</div>
-              <h2 className="headline text-[1.6rem] sm:text-[2rem] md:text-[2.4rem]">
-                {replyCount === 0
-                  ? "No replies yet"
-                  : replyCount === 1
-                    ? "One reply"
-                    : `${replyCount} replies`}
-              </h2>
-            </div>
-            <p className="font-display italic text-ink-soft text-[14px] sm:text-[15px] max-w-[42ch]">
-              Read first, then reply. Disagreement is welcome.
-              Performance isn&apos;t.
-            </p>
-          </div>
-
-          <div className="mt-8">
-            <CommentThread
-              comments={paper.discussion}
-              category={cat.code}
-              slug={paper.slug}
-            />
-          </div>
-
-          <CommentForm category={cat.code} slug={paper.slug} />
-        </section>
+        <Conversation
+          comments={paper.discussion}
+          endpoint={`/api/papers/${cat.code.toLowerCase()}/${encodeURIComponent(paper.slug)}/comments`}
+        />
       </main>
       <Footer />
     </>

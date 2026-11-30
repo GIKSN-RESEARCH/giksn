@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Paper, isUpdate, paperRef, shortDate } from "@/lib/papers";
+import { Paper, countComments, isUpdate, paperRef, shortDate } from "@/lib/papers";
 import { StatusPill } from "./StatusPill";
 import { KindBadge } from "./KindBadge";
 
@@ -77,12 +77,5 @@ export function PaperRow({ paper, index, showCategory = true }: Props) {
         </div>
       </Link>
     </article>
-  );
-}
-
-function countComments(comments: Paper["discussion"]): number {
-  return comments.reduce(
-    (total, c) => total + 1 + (c.replies?.length ?? 0),
-    0
   );
 }

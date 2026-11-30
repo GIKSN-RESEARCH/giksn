@@ -103,10 +103,14 @@ export const updatePaperSchema = z
   );
 
 export const createCommentSchema = z.object({
-  author: z.string().min(2).max(120),
-  handle: z.string().min(2).max(80),
-  body: z.string().min(2).max(5000),
+  author: z.string().trim().min(2).max(120),
+  handle: z.string().trim().min(2).max(80),
+  body: z.string().trim().min(2).max(5000),
   parentId: z.string().uuid().optional(),
+});
+
+export const createRfpCommentSchema = createCommentSchema.extend({
+  anchor: z.string().min(1).nullable().optional(),
 });
 
 export type CreatePaperInput = z.infer<typeof createPaperSchema>;

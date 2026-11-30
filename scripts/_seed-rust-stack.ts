@@ -14,9 +14,9 @@ const TELEGRAM_URL = "https://t.me/+xBmnL8ng85cyMDY1";
 const PRODUCT_ENTRIES = [
   {
     slug: "rust-agent-framework",
-    name: "Rust agent framework",
-    tagline: "LangChain and LangGraph concepts rebuilt in Rust.",
-    description: "LangChain and LangGraph concepts rebuilt in Rust: typed messages and tools, chains, a stateful graph runtime with checkpoints and interrupts and an agent server. A Go implementation follows.",
+    name: "ThinkGraph",
+    tagline: "A durable agent framework in Rust.",
+    description: "The design for ThinkGraph covers typed messages and tools, chains, a graph runtime with checkpoints and interrupts and an agent server. A Go implementation follows.",
     status: "In development",
     license: "MIT OR Apache-2.0",
     category: "AI",
@@ -47,12 +47,12 @@ const PRODUCT_ENTRIES = [
 const PROGRAM_ENTRY = {
   slug: "open-build-rust-ai-stack",
   name: "Open build: the Rust AI stack",
-  tagline: "Weekly public builds of the inference engine and the agent framework.",
+  tagline: "Weekly public builds of the inference engine and ThinkGraph.",
   status: "Open",
   website: TELEGRAM_URL,
   category: "AI",
   sectors: ["AI", "HW", "DS"],
-  description: "Weekly public builds of the inference engine and the agent framework. Every repo carries labelled first issues, reviews come within 48 hours and every contributor is credited in release notes. Join the Telegram public channel to pick up an issue.",
+  description: "Weekly public builds of the inference engine and ThinkGraph. Every repo carries labelled first issues, reviews come within 48 hours and every contributor is credited in release notes. Join the Telegram public channel to pick up an issue.",
   highlights: [],
   listed: true,
   sortOrder: 0,

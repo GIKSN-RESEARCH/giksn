@@ -1,7 +1,5 @@
 import "dotenv/config";
 
-import { sql } from "drizzle-orm";
-
 import { db } from "@/db";
 import { comments, papers } from "@/db/schema";
 import type { Paper } from "@/lib/papers";
@@ -47,10 +45,9 @@ const SAMPLE_PAPERS: Paper[] = [
 ];
 
 async function main() {
-  console.log("→ Truncating tables…");
-  await db.execute(
-    sql`TRUNCATE TABLE comments, papers RESTART IDENTITY CASCADE`
-  );
+  // The foreign key deletes replies to these papers and preserves RFP threads.
+  console.log("→ Replacing sample papers…");
+  await db.delete(papers);
 
   console.log(`→ Seeding ${SAMPLE_PAPERS.length} paper(s)…`);
   let totalComments = 0;

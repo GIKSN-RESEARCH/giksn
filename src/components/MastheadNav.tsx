@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { RINNE_SITE_URL } from "@/lib/products";
 
@@ -14,6 +15,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/about", label: "About" },
+  { href: "/rfps", label: "RFPs" },
   { href: RINNE_SITE_URL, label: "Rinne", external: true },
   { href: "/submit", label: "Submit a paper" },
 ];
@@ -21,6 +23,8 @@ const NAV_ITEMS: NavItem[] = [
 export function MastheadNav() {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const pathname = usePathname();
+  const active = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
   useEffect(() => {
     if (!open) return;
@@ -88,7 +92,8 @@ export function MastheadNav() {
                   )}
                 </a>
               ) : (
-                <Link key={item.href} href={item.href} className="link-underline">
+                <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}
+                  className={active(item.href) ? "text-accent-deep underline decoration-2 underline-offset-4" : "link-underline"}>
                   {item.label === "Submit a paper" ? (
                     <>
                       <span className="hidden lg:inline">Submit a paper →</span>
@@ -158,7 +163,7 @@ export function MastheadNav() {
                       {item.label}
                     </a>
                   ) : (
-                    <Link href={item.href} className={rowClass} onClick={close}>
+                    <Link href={item.href} aria-current={active(item.href) ? "page" : undefined} className={rowClass + (active(item.href) ? " text-accent-deep underline underline-offset-4" : "")} onClick={close}>
                       {item.label}
                     </Link>
                   )}

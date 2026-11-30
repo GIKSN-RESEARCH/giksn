@@ -27,7 +27,7 @@ export default function AboutPage() {
               <span>General Intelligence Kinetic Systems Node</span>
             </div>
             <p className="mt-5 sm:mt-7 max-w-[62ch] text-[16px] sm:text-[19px] leading-[1.55] text-ink-soft font-display italic">
-              GIKSN Research builds the AI stack from first principles in Rust: the inference engine underneath and the agent frameworks on top. Every layer ships as open source with a paper explaining how it works and where it falls short. Go implementations follow Rust.
+              GIKSN Research builds the AI stack from first principles in Rust: the inference engine underneath and ThinkGraph, our agent framework, on top. Every layer ships as open source with a paper explaining how it works and where it falls short. Go implementations follow Rust.
             </p>
           </header>
 
@@ -57,7 +57,7 @@ export default function AboutPage() {
 
             <h2>Why rebuild what exists</h2>
             <p>
-              vLLM, Candle, Rig and LangGraph already exist. Building them again is the fastest way to understand them, and the write-ups become the record.
+              vLLM, Candle and Rig already exist. Building them again is the fastest way to understand them, and the write-ups become the record.
             </p>
             <p>
               Where our version is slower or less complete, the paper says so.
@@ -110,6 +110,14 @@ export default function AboutPage() {
               because half the value of writing anything down is that
               later you can point at it and say &ldquo;we already thought
               about this, here is why we did not do it.&rdquo;
+            </p>
+
+            <h2 id="rfps">RFPs: designs open for comment</h2>
+            <p>
+              Before we build a component, we publish its design as an RFP (Request for Proposals). Each one sets out what we plan to build, how and why, what needs building, the alternatives we rejected and how we will know it works. Anyone can reply, and anyone can propose to build a part of it. Accepted and closed designs both stay in the record.
+            </p>
+            <p>
+              <Link href="/rfps" className="link-underline">Read the RFPs →</Link>
             </p>
 
             <h2>How categories work</h2>
