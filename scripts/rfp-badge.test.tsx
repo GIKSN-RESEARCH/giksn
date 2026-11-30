@@ -13,3 +13,8 @@ test("all four statuses have distinct monochrome badges with visible labels", ()
   });
   assert.equal(new Set(styles).size, RFP_STATUSES.length);
 });
+
+test("starter drafts use the existing badge and later statuses have their usual labels", () => {
+  assert.match(renderToStaticMarkup(<RfpStatusBadge status="Draft" starter />), />Starter draft</);
+  assert.match(renderToStaticMarkup(<RfpStatusBadge status="Accepted" starter />), />Accepted</);
+});

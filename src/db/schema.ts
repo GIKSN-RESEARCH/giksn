@@ -103,12 +103,31 @@ export const admins = pgTable(
   })
 );
 
+export const rfps = pgTable(
+  "rfps",
+  {
+    slug: text("slug").primaryKey(),
+    project: text("project").notNull(),
+    filename: text("filename").notNull(),
+    markdown: text("markdown").notNull(),
+    listed: boolean("listed").notNull().default(false),
+    revision: integer("revision").notNull().default(1),
+  },
+  (t) => ({
+    byNumber: uniqueIndex("rfps_project_number_uniq").on(t.project, sql`left(${t.filename}, 4)`),
+    validProject: check("rfps_project_check", sql`${t.project} in ('thinkgraph', 'inference')`),
+    validFilename: check("rfps_filename_check", sql`${t.filename} ~ '^[0-9]{4}-[a-z0-9]+(-[a-z0-9]+)*[.]md$'`),
+    canonicalSlug: check("rfps_slug_check", sql`${t.slug} = ${t.project} || '-' || left(${t.filename}, -3)`),
+    positiveRevision: check("rfps_revision_check", sql`${t.revision} > 0`),
+  })
+);
+
 export const comments = pgTable(
   "comments",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     paperId: uuid("paper_id").references(() => papers.id, { onDelete: "cascade" }),
-    rfpSlug: text("rfp_slug"),
+    rfpSlug: text("rfp_slug").references(() => rfps.slug, { onDelete: "restrict" }),
     parentId: uuid("parent_id").references((): AnyPgColumn => comments.id, {
       onDelete: "cascade",
     }),

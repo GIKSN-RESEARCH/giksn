@@ -110,6 +110,7 @@ export function parseRfp(project: RfpProject, filename: string, input: string): 
     slug,
     title: title[2].trim(),
     status: status ?? "Draft",
+    starter: fields.get("starter")?.toLowerCase() === "yes",
     author: author && !/^<.*>$/.test(author) ? author : null,
     created,
     updated: isoDate(fields.get("updated")) ?? created,

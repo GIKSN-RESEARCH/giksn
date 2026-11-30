@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { test } from "node:test";
-import { getRfpRelations, getRfps } from "../src/lib/rfps";
+import { getRfpRelations } from "../src/lib/rfps";
 import { isRfpFilename, parseRfp, rfpSlug } from "../src/lib/rfps/parse";
 import { RFP_PROJECTS } from "../src/lib/rfps/types";
 
@@ -107,47 +104,24 @@ test("rewrites Markdown and image links locally and preserves code examples", ()
   assert.ok(body.includes("```md\n[types](0002-types.md)\n```"));
 });
 
-test("a local catalogue resolves project-scoped dependencies and neighbours", (t) => {
-  const root = mkdtempSync(path.join(tmpdir(), "giksn-rfps-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  assert.deepEqual(getRfps(root), []);
-  for (const project of RFP_PROJECTS) mkdirSync(path.join(root, project.project));
-  const put = (project: string, name: string, contents: string) =>
-    writeFileSync(path.join(root, project, name), contents);
-  put("thinkgraph", "README.md", "Ignored");
-  put("thinkgraph", "0000-template.md", "Ignored");
-  put("thinkgraph", "0001-types.md", "# RFP 0001: Types");
-  put("thinkgraph", "0002-graph.md", "# RFP 0002: Graph\n- Depends on: RFP 0001");
-  put("inference", "0001-cpu.md", "# RFP 0001: CPU");
-  const all = getRfps(root);
-  assert.equal(all.length, 3);
-  const types = all.find((entry) => entry.id === "TG-0001")!;
-  const graph = all.find((entry) => entry.id === "TG-0002")!;
+test("dependency and neighbour links stay within each project", () => {
+  const types = parseRfp(thinkgraph, "0001-types.md", "# RFP 0001: Types");
+  const graph = parseRfp(thinkgraph, "0002-graph.md", "# RFP 0002: Graph\n- Depends on: RFP 0001");
+  const cpu = parseRfp(inference, "0001-cpu.md", "# RFP 0001: CPU");
+  const all = [cpu, graph, types];
   assert.deepEqual(getRfpRelations(types, all), {
     previous: undefined, next: graph, dependencies: [], dependents: [graph],
   });
   assert.deepEqual(getRfpRelations(graph, all), {
     previous: types, next: undefined, dependencies: [types], dependents: [],
   });
-  put("thinkgraph", "0003-more.md", "# RFP 0003: More\n- Depends on: RFP 0099");
-  assert.throws(() => getRfps(root), /Invalid dependency TG-0099 in TG-0003/);
 });
 
-test("sample designs require an explicit local fixture preview", (t) => {
-  const preview = process.env.RFP_PREVIEW_FIXTURES;
-  const hosting = process.env.VERCEL;
-  t.after(() => {
-    if (preview === undefined) delete process.env.RFP_PREVIEW_FIXTURES;
-    else process.env.RFP_PREVIEW_FIXTURES = preview;
-    if (hosting === undefined) delete process.env.VERCEL;
-    else process.env.VERCEL = hosting;
-  });
-  delete process.env.RFP_PREVIEW_FIXTURES;
-  delete process.env.VERCEL;
-  const published = getRfps(path.resolve("content/rfps"));
-  assert.deepEqual(getRfps(), published);
-  process.env.RFP_PREVIEW_FIXTURES = "1";
-  assert.deepEqual(getRfps().map((rfp) => rfp.id), ["IE-0001", "TG-0001", "TG-0002"]);
-  process.env.VERCEL = "1";
-  assert.deepEqual(getRfps(), published);
+test("the starter designation is opt-in and leaves the Draft workflow intact", () => {
+  const draft = "# RFP 0001: Types\n- Status: Draft";
+  const normal = parseRfp(thinkgraph, "0001-types.md", draft);
+  const starter = parseRfp(thinkgraph, "0001-types.md", draft + "\n- Starter: yes");
+  assert.equal(normal.starter, false);
+  assert.equal(starter.starter, true);
+  assert.equal(starter.status, "Draft");
 });

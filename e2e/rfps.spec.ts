@@ -30,14 +30,21 @@ test("filters and sorting retain their state across navigation", async ({ page }
   const count = listing.locator("[aria-live]");
 
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Designs before code.");
-  await expect(count).toHaveText("Showing 3 RFPs");
-  await expect(rows).toHaveCount(3);
+  async function expectCountMatchesRows() {
+    const n = await rows.count();
+    await expect(count).toHaveText(`Showing ${n} ${n === 1 ? "RFP" : "RFPs"}`);
+  }
+  const cpu = rows.filter({ has: page.getByText("IE-0001", { exact: true }) });
+  await expect(cpu.getByText("Starter draft", { exact: true })).toBeVisible();
+  await expect(rows.filter({ has: page.getByText("TG-0001", { exact: true }) }).getByText("Starter draft", { exact: true })).toBeVisible();
+  await expectCountMatchesRows();
   await expectFitsViewport(page);
 
   await listing.getByRole("link", { name: "ThinkGraph", exact: true }).click();
   await expect(page).toHaveURL(/\/rfps\?project=thinkgraph$/);
-  await expect(count).toHaveText("Showing 2 RFPs");
-  await expect(rows).toHaveCount(2);
+  await expect(cpu).toHaveCount(0);
+  await expect(rows.filter({ has: page.getByText("TG-0002", { exact: true }) })).toBeVisible();
+  await expectCountMatchesRows();
   await listing.getByRole("link", { name: "Accepted", exact: true }).click();
   await expect(page).toHaveURL(/project=thinkgraph&status=accepted/);
   await expect(count).toHaveText("Showing 0 RFPs");
@@ -48,12 +55,14 @@ test("filters and sorting retain their state across navigation", async ({ page }
   await page.reload();
   await expect(listing.getByRole("link", { name: "Recently updated" })).toHaveAttribute("aria-current", "true");
   await listing.getByRole("link", { name: "Clear filters" }).click();
-  await expect(count).toHaveText("Showing 3 RFPs");
+  await expect(cpu).toBeVisible();
+  await expectCountMatchesRows();
 });
 
 test("a proposal has navigable sections, a rendered diagram, table and conversation", async ({ page, isMobile }) => {
   await open(page, messages);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Typed messages between graph nodes");
+  await expect(page.locator("main article > header").getByText("Starter draft", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("TG-0001");
   if (isMobile) await page.locator("summary").filter({ hasText: "Table of contents" }).click();
   const toc = page.getByRole("navigation", { name: "Table of contents" });

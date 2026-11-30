@@ -10,7 +10,7 @@ export function RfpRow({ rfp, replies }: { rfp: Rfp; replies: number }) {
         <div className="col-span-12 md:col-span-2 min-w-0 font-mono text-[12px] tracking-[0.14em] text-accent-deep">{rfp.id}</div>
         <div className="col-span-12 md:col-span-7 min-w-0">
           <div className="flex items-center gap-3 mb-2 flex-wrap">
-            <RfpStatusBadge status={rfp.status} />
+            <RfpStatusBadge status={rfp.status} starter={rfp.starter} />
             <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">{rfp.projectLabel}</span>
           </div>
           <h2 className="font-display font-semibold leading-[1.12] tracking-[-0.02em] text-[1.25rem] sm:text-[1.55rem] md:text-[1.7rem] group-hover:text-accent-deep wrap-anywhere">{rfp.title}</h2>

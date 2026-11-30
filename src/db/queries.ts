@@ -2,7 +2,8 @@ import { and, asc, count, desc, eq, isNotNull, max, ne, sql } from "drizzle-orm"
 import { unstable_cache } from "next/cache";
 
 import { db } from "./index";
-import { admins, comments, papers, products, programs, news } from "./schema";
+import { admins, comments, papers, products, programs, news, rfps } from "./schema";
+import { RfpWriteError } from "./rfps";
 import type {
   Category,
   Comment,
@@ -343,6 +344,12 @@ export async function addComment(
   input: CreateCommentInput
 ): Promise<CommentRow> {
   return await db.transaction(async (tx) => {
+    if ("rfpSlug" in subject) {
+      // Coordinate posting with an editor who unlists the same proposal.
+      const [rfp] = await tx.select({ slug: rfps.slug }).from(rfps)
+        .where(and(eq(rfps.slug, subject.rfpSlug), eq(rfps.listed, true))).for("share");
+      if (!rfp) throw new RfpWriteError("RFP not found.", 404);
+    }
     if (input.parentId) {
       const sameThread = "paperId" in subject
         ? eq(comments.paperId, subject.paperId)

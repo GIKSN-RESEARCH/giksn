@@ -14,6 +14,10 @@ export const RFP_STATUSES = [
 
 export type RfpStatus = (typeof RFP_STATUSES)[number];
 
+export function rfpStatusLabel(status: RfpStatus, starter = false): string {
+  return starter && status === "Draft" ? "Starter draft" : status;
+}
+
 export interface Rfp {
   project: RfpProject["project"];
   projectLabel: string;
@@ -22,6 +26,7 @@ export interface Rfp {
   slug: string;
   title: string;
   status: RfpStatus;
+  starter: boolean;
   author: string | null;
   created: string | null;
   updated: string | null;

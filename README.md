@@ -39,6 +39,7 @@ Kinds: `Original` (new research), `Survey` (synthesis of an existing subfield) o
 ## What you can do
 
 - **Read** every paper without an account.
+- **Discuss designs** in the RFP catalogue. Editors can create and publish proposals in the admin dashboard. [RFP editor guide](docs/rfps/README.md)
 - **Comment** on any paper's discussion thread.
 - **Submit** your own paper or a lab update through the public submission form. Everything lands as `Research` and an editor sets the category.
 - **Follow** the products page for what the lab has actually shipped.

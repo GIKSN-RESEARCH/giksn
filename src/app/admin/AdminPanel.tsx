@@ -19,6 +19,7 @@ import { parseContact } from "@/lib/contact";
 import { ProductsAdmin } from "./ProductsAdmin";
 import { ProgramsAdmin } from "./ProgramsAdmin";
 import { NewsAdmin } from "./NewsAdmin";
+import { RfpsAdmin } from "./RfpsAdmin";
 
 type SessionInfo = {
   authenticated: boolean;
@@ -32,7 +33,7 @@ export function AdminPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [desk, setDesk] = useState<
-    "writings" | "products" | "programs" | "news"
+    "writings" | "products" | "programs" | "news" | "rfps"
   >("writings");
   const [filter, setFilter] = useState<Category | "all">("all");
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
@@ -301,6 +302,7 @@ export function AdminPanel() {
           {(
             [
               ["writings", "Writings"],
+              ["rfps", "RFPs"],
               ["products", "Products"],
               ["programs", "Programs"],
               ["news", "News"],
@@ -315,7 +317,7 @@ export function AdminPanel() {
             </FilterButton>
           ))}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex max-w-full flex-wrap items-center gap-3">
           {flash && (
             <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">
               ✓ {flash}
@@ -526,6 +528,15 @@ export function AdminPanel() {
         </div>
       ) : null}
 
+      {desk === "rfps" && (
+        <RfpsAdmin
+          onFlash={(message) => {
+            setFlash(message);
+            setTimeout(() => setFlash(null), 2500);
+          }}
+          onUnauthorized={refreshSession}
+        />
+      )}
       {desk === "products" && (
         <ProductsAdmin
           onFlash={(message) => {
@@ -652,7 +663,7 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => Promise<SessionInfo> }) {
   }
 
   return (
-    <div className="grid grid-cols-12 gap-10">
+    <div className="grid grid-cols-12 gap-y-10 md:gap-x-8 lg:gap-x-10">
       <div className="col-span-12 md:col-span-7">
         <div className="kicker mb-3">Sign in</div>
         <h2 className="font-display font-semibold text-[1.8rem] leading-[1.05] tracking-[-0.02em] mb-3">
@@ -721,7 +732,7 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => Promise<SessionInfo> }) {
         <div className="mt-8 divider-dashed" />
         <p className="mt-6 text-[13px] text-ink-faint leading-[1.65]">
           Admin accounts live in the database. Create one from the terminal:{" "}
-          <code className="font-mono whitespace-nowrap">npm run admin -- create you@email.com password</code>.
+          <code className="font-mono wrap-anywhere">npm run admin -- create you@email.com password</code>.
           Reset with <code className="font-mono">reset</code>; list with{" "}
           <code className="font-mono">list</code>.
         </p>

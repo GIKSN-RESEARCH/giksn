@@ -25,8 +25,7 @@ type Filter = "project" | "status" | "sort";
 type Query = Partial<Record<Filter, string | string[]>>;
 
 export default async function RfpsPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const all = getRfps();
-  const [query, counts] = await Promise.all([searchParams, getRfpReplyCounts()]);
+  const [all, query, counts] = await Promise.all([getRfps(), searchParams, getRfpReplyCounts()]);
   const project = RFP_PROJECTS.find((p) => p.project === query.project)?.project ?? "";
   const statuses = RFP_STATUSES.map((status) => ({ value: status.toLowerCase().replaceAll(" ", "-"), label: status }));
   const status = statuses.find((s) => s.value === query.status);

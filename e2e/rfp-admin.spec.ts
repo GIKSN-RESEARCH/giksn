@@ -1,0 +1,103 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import postgres from "postgres";
+import { hashPassword } from "../src/lib/password";
+
+const databaseUrl = process.env.RFP_E2E_DATABASE_URL;
+const loopback = new Set(["127.0.0.1", "localhost", "[::1]"]);
+test.use({ trace: "off" });
+
+async function expectUnavailable(request: APIRequestContext, path: string, title: string) {
+  await expect.poll(async () => {
+    const response = await request.get(path);
+    const html = await response.text();
+    // App Router may send loading UI before its not-found boundary resolves.
+    const missing = response.status() === 404 ||
+      (response.status() === 200 && /<meta name="robots" content="noindex"/.test(html));
+    return missing && !html.includes(title);
+  }).toBe(true);
+}
+
+test("an editor saves privately, publishes, edits and unpublishes an RFP", async ({ baseURL, page, request, isMobile }) => {
+  test.skip(!databaseUrl, "Set RFP_E2E_DATABASE_URL to the disposable local preview database.");
+  test.setTimeout(60_000);
+  const database = new URL(databaseUrl!);
+  if (!loopback.has(database.hostname) || !loopback.has(new URL(baseURL!).hostname) ||
+      !/(?:test|preview|e2e)/i.test(database.pathname) || !["postgresql:", "postgres:"].includes(database.protocol)) {
+    throw new Error("Admin E2E tests require a loopback site and a local database named for tests or previews.");
+  }
+
+  const sql = postgres(databaseUrl!, { max: 1 });
+  const run = randomUUID();
+  const email = "rfp-edit-" + run + "@example.invalid";
+  const password = randomBytes(24).toString("hex");
+  const project = isMobile ? "inference" : "thinkgraph";
+  let slug = "";
+  const title = "Editorial workflow " + run;
+  const revised = "Revised workflow " + run;
+  try {
+    const [available] = await sql<{ number: string }[]>`
+      select n::text as number from generate_series(8400, 8999) as n
+      where not exists (select 1 from rfps where project = ${project} and left(filename, 4) = n::text)
+      order by random() limit 1
+    `;
+    if (!available) throw new Error("No free RFP test number in this disposable database.");
+    const { number } = available;
+    slug = project + "-" + number + "-test-" + run;
+    const path = "/rfps/" + slug;
+    const passwordHash = await hashPassword(password);
+    await sql`insert into admins (email, password_hash) values (${email}, ${passwordHash})`;
+    await page.goto("/admin");
+    await page.getByRole("button", { name: "Decline", exact: true }).click();
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: /Continue/ }).click();
+    await page.getByRole("button", { name: "RFPs", exact: true }).click();
+    await page.getByRole("button", { name: "Add RFP", exact: true }).click();
+    const create = page.getByRole("form", { name: "Create RFP" });
+    await create.getByRole("combobox", { name: "Project", exact: true }).selectOption(project);
+    await create.getByLabel("Title", { exact: true }).fill(title);
+    await create.getByLabel("RFP number").fill(number);
+    await create.getByLabel("URL slug").fill("test-" + run);
+    await create.getByLabel("Markdown body").fill("## Summary\n\nA private design for reviewing changes.");
+    await create.getByLabel("Starter draft").check();
+    await create.getByRole("button", { name: "Save privately" }).click();
+
+    const edit = page.getByRole("form", { name: "Edit RFP" });
+    await expect(edit).toBeVisible();
+    await expect(edit.getByLabel("RFP number")).toBeDisabled();
+    await expect(edit.getByLabel("URL slug")).toBeDisabled();
+    await expect(edit.getByLabel("Starter draft")).toBeChecked();
+    await expectUnavailable(request, path, title);
+    await expect.poll(async () => (await (await request.get("/sitemap.xml")).text()).includes(path)).toBe(false);
+    await expect.poll(async () => (await (await request.get("/rfps")).text()).includes(title)).toBe(false);
+
+    await edit.getByRole("button", { name: "Preview", exact: true }).click();
+    await expect(edit.getByText("A private design for reviewing changes.", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await edit.getByRole("button", { name: "Publish RFP", exact: true }).click();
+    await expect(edit.getByRole("button", { name: "Unpublish" })).toBeVisible();
+    await expect.poll(async () => (await request.get(path)).status()).toBe(200);
+    await expect.poll(async () => (await (await request.get("/sitemap.xml")).text()).includes(path)).toBe(true);
+    await expect.poll(async () => (await (await request.get("/rfps")).text()).includes(title)).toBe(true);
+
+    await edit.getByLabel("Title", { exact: true }).fill(revised);
+    await edit.getByRole("combobox", { name: "Status", exact: true }).selectOption("Final comment period");
+    await expect(edit.getByLabel("Starter draft")).not.toBeChecked();
+    await edit.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(async () => (await (await request.get(path)).text()).includes(revised)).toBe(true);
+
+    await edit.getByRole("button", { name: "Unpublish" }).click();
+    await expect(edit.getByRole("button", { name: "Publish RFP", exact: true })).toBeVisible();
+    await expectUnavailable(request, path, revised);
+    await expect.poll(async () => (await (await request.get("/sitemap.xml")).text()).includes(path)).toBe(false);
+    await expect.poll(async () => (await (await request.get("/rfps")).text()).includes(revised)).toBe(false);
+  } finally {
+    try {
+      if (slug) await sql`delete from rfps where slug = ${slug}`;
+      await sql`delete from admins where email = ${email}`;
+    } finally {
+      await sql.end();
+    }
+  }
+});

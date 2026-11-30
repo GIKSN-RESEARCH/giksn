@@ -11,17 +11,17 @@ import { RfpStatusBadge } from "@/components/rfps/RfpStatusBadge";
 import { getRfpDiscussion } from "@/db/queries";
 import { formatDate } from "@/lib/papers";
 import { getRfp, getRfpRelations, getRfps } from "@/lib/rfps";
-import type { Rfp } from "@/lib/rfps/types";
+import { rfpStatusLabel, type Rfp } from "@/lib/rfps/types";
 
 export const revalidate = 3600;
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return getRfps().map(({ slug }) => ({ slug }));
+export async function generateStaticParams() {
+  return (await getRfps()).map(({ slug }) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const rfp = getRfp((await params).slug);
+  const rfp = await getRfp((await params).slug);
   if (!rfp) notFound();
   const title = `${rfp.id}: ${rfp.title} · GIKSN Research RFPs`;
   const path = `/rfps/${rfp.slug}`;
@@ -57,10 +57,10 @@ function DesignLink({ rfp }: { rfp: Rfp }) {
 }
 
 export default async function RfpPage({ params }: Props) {
-  const rfp = getRfp((await params).slug);
+  const rfp = await getRfp((await params).slug);
   if (!rfp) notFound();
-  const { dependencies, dependents, previous, next } = getRfpRelations(rfp);
-  const comments = await getRfpDiscussion(rfp.slug);
+  const [all, comments] = await Promise.all([getRfps(), getRfpDiscussion(rfp.slug)]);
+  const { dependencies, dependents, previous, next } = getRfpRelations(rfp, all);
   const path = `/rfps/${rfp.slug}`;
   const jsonLd = {
     "@context": "https://schema.org", "@type": "TechArticle",
@@ -75,7 +75,7 @@ export default async function RfpPage({ params }: Props) {
     <dl className="font-mono text-[12px] space-y-2.5">
       <Meta term="Reference">{rfp.id}</Meta>
       <Meta term="Project">{rfp.projectLabel}</Meta>
-      <Meta term="Status">{rfp.status}</Meta>
+      <Meta term="Status">{rfpStatusLabel(rfp.status, rfp.starter)}</Meta>
       {rfp.author && <Meta term="Author">@{rfp.author}</Meta>}
       {rfp.created && <Meta term="Created">{formatDate(rfp.created)}</Meta>}
       {rfp.updated && <Meta term="Updated">{formatDate(rfp.updated)}</Meta>}
@@ -103,7 +103,7 @@ export default async function RfpPage({ params }: Props) {
         <header className="col-span-12 min-w-0 pb-8 sm:pb-10 border-b border-rule">
           <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-5 flex-wrap font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">
             <span className="text-[12px] text-accent-deep">{rfp.id}</span>
-            <RfpStatusBadge status={rfp.status} />
+            <RfpStatusBadge status={rfp.status} starter={rfp.starter} />
             <span>{rfp.projectLabel}</span><span>{rfp.readMinutes} min read</span>
           </div>
           <h1 className="headline max-w-[24ch] wrap-anywhere text-[clamp(1.85rem,5.6vw,4.4rem)]">{rfp.title}</h1>
