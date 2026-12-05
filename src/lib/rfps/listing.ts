@@ -29,7 +29,10 @@ export function windowText(rfp: Pick<Rfp, "status" | "opens" | "closes" | "updat
     case "Draft": return "Comments open";
     case "Open for proposals": {
       const state = proposalWindowState(rfp, today);
-      if (state === "upcoming" && rfp.opens) return "Opens " + shortDate(rfp.opens);
+      if (state === "upcoming" && rfp.opens) {
+        const opens = "Opens " + shortDate(rfp.opens);
+        return rfp.closes ? opens + " · Closes " + shortDate(rfp.closes) : opens;
+      }
       if (!rfp.closes) return "Proposals open";
       return (state === "closed" ? "Proposals closed " : "Closes ") + shortDate(rfp.closes);
     }

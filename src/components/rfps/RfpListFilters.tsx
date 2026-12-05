@@ -6,7 +6,7 @@ import { EditorialSelect } from "@/components/EditorialSelect";
 import { RFP_SORTS, listingHref, statusParam, type RfpFilters } from "@/lib/rfps/listing";
 import { RFP_PROJECTS, RFP_STATUSES } from "@/lib/rfps/types";
 
-export function RfpListFilters({ filters }: { filters: RfpFilters }) {
+export function RfpListFilters({ filters, hasDrafts }: { filters: RfpFilters; hasDrafts: boolean }) {
   const router = useRouter();
   const [selection, setSelection] = useOptimistic(filters);
   const [, startTransition] = useTransition();
@@ -19,7 +19,9 @@ export function RfpListFilters({ filters }: { filters: RfpFilters }) {
   }
   const groups = [
     { key: "project", label: "Project", options: RFP_PROJECTS.map((p) => ({ label: p.label, value: p.project })) },
-    { key: "status", label: "Status", options: RFP_STATUSES.map((s) => ({ label: s, value: statusParam(s) })) },
+    { key: "status", label: "Status", options: RFP_STATUSES
+      .filter(status => status !== "Draft" || hasDrafts || selection.status === "draft")
+      .map((s) => ({ label: s, value: statusParam(s) })) },
   ] as const;
   return <>
     <div className="flex flex-wrap items-end justify-between gap-3">

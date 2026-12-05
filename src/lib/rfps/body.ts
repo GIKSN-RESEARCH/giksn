@@ -3,21 +3,51 @@ import type { BodyBlock } from "../papers";
 
 export type ReplyAnchor = { id: string; label: string };
 export type TocEntry = ReplyAnchor & { level: 2 | 3; number?: string };
+export type RfpList = {
+  type: "list";
+  start?: number;
+  items: { text: string; nested: RfpList[] }[];
+};
 type BodyItem = {
-  block: BodyBlock;
+  block: Exclude<BodyBlock, { type: "list" }> | RfpList;
   heading?: TocEntry;
   filename?: string;
-  questions?: (ReplyAnchor & { text: string })[];
+  questions?: (ReplyAnchor & RfpList["items"][number])[];
 };
 
 function paperBlocks(markdown: string): BodyItem[] {
-  // The paper renderer uses the same list block for numbered and unordered items.
-  const lists = markdown.replace(/^(?:\d{1,9}[.)]|\+)\s+/gm, "- ");
-  return parseBody(lists).flatMap((section) => {
-    const blocks = normalizeSection(section).map(block => ({ block }));
+  return parseBody(markdown).flatMap((section) => {
+    const blocks = normalizeSection(section).map((block): BodyItem => {
+      if (block.type !== "list") return { block };
+      return { block: { type: "list", items: block.items.map(text => ({ text, nested: [] })) } };
+    });
     if (section.heading) blocks.unshift({ block: { type: "heading", level: 2, text: section.heading } });
     return blocks;
   });
+}
+
+// RFPs use numbered work phases and indented requirements. Keep their structure
+// before the shared article parser flattens lists into strings.
+const listMarker = /^( *)(?:[-*+]|(\d{1,9})[.)])[ \t]+(.*)$/;
+
+function readList(lines: string[], index: number, first: RegExpExecArray): { block: RfpList; next: number } {
+  const indent = first[1].length;
+  const block: RfpList = { type: "list", items: [] };
+  if (first[2]) block.start = Number(first[2]);
+  while (index < lines.length) {
+    const marker = listMarker.exec(lines[index]);
+    if (!marker || marker[1].length < indent) break;
+    if (marker[1].length > indent) {
+      const child = readList(lines, index, marker);
+      block.items[block.items.length - 1].nested.push(child.block);
+      index = child.next;
+      continue;
+    }
+    if (Boolean(marker[2]) !== (block.start !== undefined)) break;
+    block.items.push({ text: marker[3].trim(), nested: [] });
+    index++;
+  }
+  return { block, next: index };
 }
 
 /** Keep fenced code verbatim so headings and list items in examples never become reply targets. */
@@ -26,6 +56,15 @@ function parseBlocks(markdown: string): BodyItem[] {
   const items: BodyItem[] = [];
   let start = 0;
   for (let i = 0; i < lines.length; i++) {
+    const marker = listMarker.exec(lines[i]);
+    if (marker) {
+      items.push(...paperBlocks(lines.slice(start, i).join("\n")));
+      const list = readList(lines, i, marker);
+      items.push({ block: list.block });
+      start = list.next;
+      i = start - 1;
+      continue;
+    }
     const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s]*)(.*)$/.exec(lines[i]);
     if (!fence) continue;
     items.push(...paperBlocks(lines.slice(start, i).join("\n")));
@@ -54,9 +93,9 @@ export function readRfpBody(markdown: string, includeRespond = false) {
   for (const item of content) {
     const block = item.block;
     if (block.type === "list" && openQuestions) {
-      item.questions = block.items.map(text => {
+      item.questions = block.items.map(item => {
         const n = ++questionNumber;
-        const question = { id: "q" + n, label: "Q" + n, text };
+        const question = { id: "q" + n, label: "Q" + n, ...item };
         anchors.push({ id: question.id, label: question.label });
         return question;
       });

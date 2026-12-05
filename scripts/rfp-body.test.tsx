@@ -6,6 +6,35 @@ import { DiagramFigure, MermaidBlock } from "../src/components/rfps/MermaidBlock
 import { HighlightedCode } from "../src/components/rfps/HighlightedCode";
 import { RfpToc } from "../src/components/rfps/RfpToc";
 import { readRfpBody } from "../src/lib/rfps/body";
+import { parseRfp } from "../src/lib/rfps/parse";
+import { RFP_PROJECTS } from "../src/lib/rfps/types";
+
+test("numbered phases and indented requirements retain their hierarchy outside code", () => {
+  const body = [
+    "## Design", "1. Foundation", "   - **Typed** messages", "   - Model adapters", "2. Runtime",
+    "", "- Errors", "  - `Fatal` stops the run.", "- Retries",
+    "", "~~~text", "1. Example", "  - Literal", "~~~",
+    "## Open questions", "- What first?", "  - Consider time.", "- What next?",
+  ].join("\n");
+  const html = renderToStaticMarkup(<RfpBody body={body} />);
+  assert.match(html, /<ol class="rfp-steps" start="1"><li>Foundation<ul><li><strong>Typed<\/strong> messages<\/li><li>Model adapters<\/li><\/ul><\/li><li>Runtime<\/li><\/ol>/);
+  assert.match(html, /<li>Errors<ul><li><code[^>]*>Fatal<\/code> stops the run\.<\/li><\/ul><\/li><li>Retries<\/li>/);
+  assert.ok(html.includes("1. Example\n  - Literal"));
+  assert.ok(html.includes("What first?<ul><li>Consider time.</li></ul>"));
+  assert.match(html, /id="q2"/);
+  assert.doesNotMatch(html, /id="q3"/);
+});
+
+test("a Rust attribute in the resource title still links to the canonical RFP", () => {
+  const tools = parseRfp(RFP_PROJECTS[0], "0003-tools.md", "# RFP 0003: Tools and the #[tool] macro");
+  const ref = "[RFP 0003: Tools and the #[tool] macro](0003-tools.md#summary)";
+  const { body } = parseRfp(RFP_PROJECTS[0], "0009-agents.md",
+    "# RFP 0009: Agents\n\n## Resources\n\n- " + ref + "\n- `" + ref + "`");
+  const html = renderToStaticMarkup(<RfpBody body={body} resources={[tools]} dependsOn={[tools.id]} />);
+  assert.ok(html.includes('href="/rfps/tools#summary"'));
+  assert.ok(html.includes("Tools and the #[tool] macro</a>"));
+  assert.ok(html.includes(ref + "</code>"));
+});
 
 test("the TOC matches visible headings, disambiguates repeated IDs and skips fenced headings", () => {
   const body = "## One\n\nText\n\n### Details\n\n```shell\n## Hidden\n```\n\n## One\n\n#### Also outside the TOC";

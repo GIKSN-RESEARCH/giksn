@@ -4,10 +4,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { countComments, type Comment } from "@/lib/papers";
 import type { ReplyAnchor } from "@/lib/rfps/body";
 import { repliesOnAnchor } from "@/lib/rfps/replyFilter";
-import { CommentForm } from "../CommentForm";
+import { CommentForm, type CommentEndpoint } from "../CommentForm";
 import { CommentThread } from "../CommentThread";
 
-type Props = { comments: Comment[]; endpoint: string; anchors: ReplyAnchor[] };
+type Props = { comments: Comment[]; endpoint: CommentEndpoint; anchors: ReplyAnchor[] };
 
 export function RfpConversation({ comments, endpoint, anchors }: Props) {
   const on = useSearchParams().get("on");

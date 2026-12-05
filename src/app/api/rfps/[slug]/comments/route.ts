@@ -1,23 +1,15 @@
-import { revalidatePath } from "next/cache";
-
-import { addComment, InvalidReplyError } from "@/db/queries";
-import { RfpWriteError } from "@/db/rfps";
-import { error, json, parseJson } from "@/lib/api";
-import { createRfpCommentSchema } from "@/lib/validators";
+import { error, json } from "@/lib/api";
+import { saveRfpComment } from "@/lib/rfps/comments";
 
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
-  const parsed = await parseJson(req, createRfpCommentSchema);
-  if (!parsed.ok) return parsed.response;
-
+  let input: unknown;
   try {
-    const { publicSlug, ...comment } = await addComment({ rfpSlug: slug }, parsed.data);
-    revalidatePath(`/rfps/${publicSlug}`);
-    revalidatePath("/rfps");
-    return json({ comment }, 201);
-  } catch (e) {
-    if (e instanceof RfpWriteError) return error(e.message, e.status);
-    if (e instanceof InvalidReplyError) return error(e.message, 400);
-    return error("Failed to add comment.", 500);
+    input = await req.json();
+  } catch {
+    return error("Body must be valid JSON.", 400);
   }
+  const result = await saveRfpComment(slug, input);
+  if (!result.ok) return error(result.error, result.status, { issues: result.issues });
+  return json({ comment: result.comment }, 201);
 }

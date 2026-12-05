@@ -6,7 +6,7 @@ import { CopyButton } from "./CopyButton";
 import { HighlightedCode } from "./HighlightedCode";
 import { MermaidBlock } from "./MermaidBlock";
 import type { Rfp } from "@/lib/rfps/types";
-import type { TocEntry } from "@/lib/rfps/body";
+import type { RfpList, TocEntry } from "@/lib/rfps/body";
 
 // Skip inline code so a Markdown example containing image syntax stays literal.
 const imagePattern = /(?:`+)([^`\n]+)(?:`+)|!\[([^\]\n]*)\]\(([^\s)]+)(?:\s+["']([^"']*)["'])?\)/g;
@@ -50,24 +50,35 @@ export function RfpHeading({ heading, hidden = false, count }: {
 
 type Resource = Pick<Rfp, "slug" | "storageSlug" | "project" | "number" | "id" | "title">;
 
-function Resources({ items, resources, dependsOn, unblocks }: {
-  items: string[]; resources: Resource[]; dependsOn: string[]; unblocks: string[];
+function List({ list, renderItem = renderRfpInline, className }: {
+  list: RfpList; renderItem?: (text: string) => ReactNode; className?: string;
 }) {
-  return <ul className="rfp-resources">
-    {items.map((item, index) => {
-      const link = /^\[([^\]]+)\]\(\/rfps\/([^/#?)]+)([?#][^)]*)?\)$/.exec(item);
-      const rfp = link && resources.find(r =>
-        [r.slug, r.storageSlug, r.project + "-" + r.number].includes(link[2]));
-      if (!rfp) return <li key={index}>{renderRfpInline(item)}</li>;
-      const tag = dependsOn.includes(rfp.id) ? "Depends on" : unblocks.includes(rfp.id) ? "Builds on this" : null;
-      return <li key={index}>
-        <a className="link-underline" href={"/rfps/" + rfp.slug + (link[3] ?? "")}>
-          <span className="mr-2 font-mono text-xs text-accent-deep">{rfp.id}</span>{rfp.title}
-        </a>
-        {tag && <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft">{tag}</span>}
-      </li>;
-    })}
-  </ul>;
+  const items = list.items.map(({ text, nested }, index) => <li key={index}>
+    {renderItem(text)}
+    {nested.map((child, j) => <List key={j} list={child} renderItem={renderItem} />)}
+  </li>);
+  return list.start === undefined ? <ul className={className}>{items}</ul>
+    : <ol className="rfp-steps" start={list.start}>{items}</ol>;
+}
+
+function Resources({ list, resources, dependsOn, unblocks }: {
+  list: RfpList; resources: Resource[]; dependsOn: string[]; unblocks: string[];
+}) {
+  function resourceLink(item: string) {
+    const link = /^\[(?:[^\[\]]|\[[^\[\]]*\])+\]\(\/rfps\/([^/#?)]+)([?#][^)]*)?\)$/.exec(item);
+    if (!link) return renderRfpInline(item);
+    const [, target, suffix = ""] = link;
+    const rfp = resources.find(r => [r.slug, r.storageSlug, r.project + "-" + r.number].includes(target));
+    if (!rfp) return renderRfpInline(item);
+    const tag = dependsOn.includes(rfp.id) ? "Depends on" : unblocks.includes(rfp.id) ? "Builds on this" : null;
+    return <>
+      <a className="link-underline" href={"/rfps/" + rfp.slug + suffix}>
+        <span className="mr-2 font-mono text-xs text-accent-deep">{rfp.id}</span>{rfp.title}
+      </a>
+      {tag && <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft">{tag}</span>}
+    </>;
+  }
+  return <List list={list} className="rfp-resources" renderItem={resourceLink} />;
 }
 
 function contextualBlocks(content: ReturnType<typeof readRfpBody>["content"]) {
@@ -107,17 +118,22 @@ export function RfpBody({ body, parsed = readRfpBody(body), counts = {}, resourc
       if (questions?.length) return <ol key={i} className="rfp-questions">
         {questions.map(q => <li id={q.id} key={q.id} className="grid scroll-mt-20 grid-cols-[28px_minmax(0,1fr)] items-baseline gap-x-2 border-t border-rule sm:grid-cols-[32px_minmax(0,1fr)_auto]">
           <span className="font-mono text-xs text-accent-deep">{q.label}</span>
-          <span className="wrap-anywhere py-2.5">{renderRfpInline(q.text)}</span>
+          <div className="wrap-anywhere py-2.5">
+            {renderRfpInline(q.text)}
+            {q.nested.map((list, index) => <List key={index} list={list} />)}
+          </div>
           <a className="col-start-2 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-widest text-ink-soft link-underline sm:col-start-auto" href={`?on=${q.id}#conversation`}>
             {counts[q.id] ?? 0} {counts[q.id] === 1 ? "reply" : "replies"}
           </a>
         </li>)}
       </ol>;
       if (section === "resources" && block.type === "list") {
-        return <Resources key={i} items={block.items} resources={resources} dependsOn={dependsOn} unblocks={unblocks} />;
+        return <Resources key={i} list={block} resources={resources} dependsOn={dependsOn} unblocks={unblocks} />;
       }
-      const view = <BodyBlockView block={block} inline={renderRfpInline} dropcap={i === firstParagraph && section === sections[0]?.label.toLowerCase()} />;
-      return <Fragment key={i}>{subsection === "nice to have" && block.type === "list" ? <div className="rfp-optional">{view}</div> : view}</Fragment>;
+      if (block.type === "list") {
+        return <List key={i} list={block} className={subsection === "nice to have" ? "rfp-optional" : undefined} />;
+      }
+      return <BodyBlockView key={i} block={block} inline={renderRfpInline} dropcap={i === firstParagraph && section === sections[0]?.label.toLowerCase()} />;
     })}
   </div>;
 }

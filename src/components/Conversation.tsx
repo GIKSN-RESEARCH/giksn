@@ -1,6 +1,6 @@
 import { countComments, type Comment } from "@/lib/papers";
 import type { ReplyAnchor } from "@/lib/rfps/body";
-import { CommentForm } from "./CommentForm";
+import { CommentForm, type CommentEndpoint } from "./CommentForm";
 import { CommentThread } from "./CommentThread";
 import { RfpConversation } from "./rfps/RfpConversation";
 
@@ -11,7 +11,7 @@ export function Conversation({
   note = "Read first, then reply. Disagreement is welcome. Performance isn't.",
 }: {
   comments: Comment[];
-  endpoint: string;
+  endpoint: CommentEndpoint;
   anchors?: ReplyAnchor[];
   note?: string;
 }) {

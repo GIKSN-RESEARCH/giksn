@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 const processSteps = [
-  ["Draft", "The design is open for replies. It will change."],
+  ["Initial design", "The design is open for replies. It will change."],
   ["Open for proposals", "The design has settled. Anyone can propose to build a part of it until the closing date."],
   ["Final comment", "Seven days for last objections before a decision."],
   ["Accepted or closed", "The decision and its reasons are written into the RFP."],
@@ -38,14 +38,14 @@ export default async function RfpsPage({ searchParams }: { searchParams: Promise
           <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent-deep">Requests for Proposals</div>
           <h1 className="headline mt-3 text-[clamp(2.1rem,5.4vw,4rem)]">Designs before code.</h1>
           <p className="mt-5 max-w-[640px] text-[16px] leading-[1.65] text-ink-soft sm:text-[18px]">
-            Every part of ThinkGraph and the inference engine starts here as an RFP: the problem, a draft design and a list of what needs to be built. Read one, argue with it in the replies, or send a proposal to build part of it.
+            Every part of ThinkGraph and the inference engine starts here as an RFP. Each one describes the problem, a proposed design and what needs to be built. Read one, discuss it in the replies or send a proposal to build part of it.
           </p>
         </div>
         <RfpStats rfps={all} />
       </header>
       <div className="grid gap-y-10 pt-8 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_18.75rem] lg:gap-x-8 xl:gap-x-14">
         <section aria-label="RFP listing" className="min-w-0">
-          <RfpListFilters filters={filters} />
+          <RfpListFilters filters={filters} hasDrafts={all.some(rfp => rfp.status === "Draft")} />
           <p className="mt-5 mb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft" aria-live="polite">
             Showing {count} {count === 1 ? "RFP" : "RFPs"}
           </p>
@@ -61,7 +61,7 @@ export default async function RfpsPage({ searchParams }: { searchParams: Promise
           <section className="border border-ink p-5 sm:p-7">
             <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent-deep">Have a design?</div>
             <h2 className="headline mt-3 text-[1.625rem]">Propose an RFP</h2>
-            <p className="mt-3 text-[15px] leading-[1.6] text-ink-soft">Describe the design using the template and <a className="link-underline" href="mailto:research@giksn.com?subject=RFP%20draft">email it to the lab</a>. An editor reviews the draft for publication here.</p>
+            <p className="mt-3 text-[15px] leading-[1.6] text-ink-soft">Describe the design using the template and <a className="link-underline" href="mailto:research@giksn.com?subject=RFP%20draft">email it to the lab</a>. An editor reviews it for publication here.</p>
             <a href="/rfp-template.md" className="mt-5 flex min-h-12 items-center justify-center bg-accent-deep px-3 text-center font-mono text-[12px] uppercase tracking-[0.14em] !text-white hover:bg-ink">Read the template →</a>
           </section>
           <section>

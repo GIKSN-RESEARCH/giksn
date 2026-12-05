@@ -47,8 +47,8 @@ test("page controls move through the filtered catalogue and reset when a filter 
     if (count > 20) await page.goto(query + "&page=" + Math.ceil(count / 10));
     await expect(pages.getByRole("button", { name: /Next/ })).toBeDisabled();
     await expect(listing.getByRole("article")).toHaveCount((count - 1) % 10 + 1);
-    await listing.getByRole("button", { name: "Draft", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp("project=" + project + "&status=draft$"));
+    await listing.getByRole("button", { name: "Accepted", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp("project=" + project + "&status=accepted$"));
   } finally {
     try {
       if (slugs.length) await sql`delete from rfps where slug in ${sql(slugs)}`;

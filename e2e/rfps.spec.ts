@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const messages = "/rfps/typed-messages";
-const checkpoints = "/rfps/checkpoints";
+const architecture = "/rfps/framework-architecture";
+const runtime = "/rfps/graph-runtime";
+const checkpoints = "/rfps/checkpointing";
 
 async function open(page: Page, url: string) {
   await page.goto(url);
@@ -36,8 +37,11 @@ test("filters and sorting retain their state across navigation", async ({ page }
     await expect(rows).toHaveCount(Math.min(total, 10));
   }
   const cpu = rows.filter({ has: page.getByText("IE-0001", { exact: true }) });
-  await expect(cpu.getByText("Starter draft", { exact: true })).toBeVisible();
-  await expect(rows.filter({ has: page.getByText("TG-0001", { exact: true }) }).getByText("Starter draft", { exact: true })).toBeVisible();
+  await expect(cpu).toHaveCount(0);
+  await expect(rows.first()).toContainText("TG-0001");
+  await expect(rows.nth(1)).toContainText("TG-0002");
+  await expect(rows.nth(2)).toContainText("TG-0003");
+  await expect(rows.first()).toContainText("Open for proposals");
   await expectCountMatchesRows();
   await expectFitsViewport(page);
 
@@ -69,30 +73,30 @@ test("filters and sorting retain their state across navigation", async ({ page }
   await page.reload();
   await expect(sort).toHaveText(/Recently updated/i);
   await listing.getByRole("link", { name: "Clear filters" }).click();
-  await expect(cpu).toBeVisible();
+  await expect(rows.first()).toContainText("TG-0001");
   await expectCountMatchesRows();
 });
 
 test("a proposal has navigable sections, a rendered diagram, table and conversation", async ({ page, isMobile }) => {
-  await open(page, messages);
-  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Typed messages between graph nodes");
-  await expect(page.locator("main article > header").getByText("Starter draft", { exact: true })).toBeVisible();
+  await open(page, architecture);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("ThinkGraph architecture and product map");
+  await expect(page.locator("main article > header").getByText("Open for proposals", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("TG-0001");
+  // Full-page captures and readers jumping straight to a section need the SVG before scrolling.
+  const diagram = page.locator("figure.rfp-figure").first();
+  await expect(diagram.locator("svg[viewBox]")).toBeVisible({ timeout: 20_000 });
+  await expect(diagram.locator("svg")).toContainText("Retrieval");
+  await expect(diagram.locator("figcaption")).toContainText("How the products layer");
   if (isMobile) await page.locator("summary").filter({ hasText: "Contents" }).click();
   const toc = page.getByRole("navigation", { name: "Contents" });
-  const section = toc.getByRole("link", { name: "Message boundary" });
+  const section = toc.getByRole("link", { name: "Proposed design" });
   await section.click();
-  await expect(page).toHaveURL(/#message-boundary$/);
-  await expect(page.getByRole("heading", { name: /Message boundary/ })).toBeInViewport();
+  await expect(page).toHaveURL(/#proposed-design$/);
+  await expect(page.getByRole("heading", { name: /Proposed design/ })).toBeInViewport();
   await expect(section).toHaveAttribute("aria-current", "location");
-  await page.locator("#how-to-check-it").scrollIntoViewIfNeeded();
-  await page.locator("#how-to-check-it").evaluate(el => el.scrollIntoView({block:"start"}));
-  await expect(toc.getByRole("link", { name: "How to check it" })).toHaveAttribute("aria-current", "location");
-  const diagram = page.locator("figure.rfp-figure").filter({ has: page.locator("figcaption") }).first();
-  await diagram.scrollIntoViewIfNeeded();
-  await expect(diagram.locator("svg[viewBox]")).toBeVisible({ timeout: 20_000 });
-  await expect(diagram.locator("svg")).toContainText("Tool runner");
-  await expect(page.getByRole("columnheader", { name: "Required fields" })).toBeVisible();
+  await page.locator("#how-it-will-be-verified").evaluate(el => el.scrollIntoView({block:"start"}));
+  await expect(toc.getByRole("link", { name: "How it will be verified" })).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("columnheader", { name: "Product", exact: true })).toBeVisible();
   await expectFitsViewport(page);
   await expect(page.locator("section#conversation")).toContainText("The conversation");
   await expect(page.getByRole("button", { name: /post reply/i })).toBeVisible();
@@ -100,21 +104,28 @@ test("a proposal has navigable sections, a rendered diagram, table and conversat
 
 test("dependencies link to their designs and dependents link back", async ({ page }) => {
   await open(page, checkpoints);
-  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Checkpoints between graph steps");
-  const dependency = page.getByRole("link", { name: "TG-0001", exact: true });
-  await expect(dependency).toHaveAttribute("href", messages);
-  await dependency.click();
-  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Typed messages between graph nodes");
-
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Checkpointing, persistence and time travel");
   const metadata = page.getByRole("region", { name: "RFP metadata" });
-  const dependent = metadata.getByRole("link", { name: /TG-0002/ });
+  const dependency = metadata.getByRole("link", { name: "TG-0005", exact: true });
+  await expect(dependency).toHaveAttribute("href", runtime);
+  await dependency.click();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("The graph runtime");
+  const diagram = page.locator(".rfp-diagram");
+  await expect(diagram.locator("svg")).toBeVisible();
+  if (page.viewportSize()!.width >= 1440) {
+    expect(await diagram.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await page.getByRole("button", { name: "View source" }).click();
+  await expect(page.locator(".rfp-figure pre")).toContainText("flowchart LR");
+  await page.getByRole("button", { name: "Hide source" }).click();
+  const dependent = metadata.getByRole("link", { name: /TG-0006/ });
   await expect(dependent).toHaveAttribute("href", checkpoints);
   await dependent.click();
-  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Checkpoints between graph steps");
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Checkpointing, persistence and time travel");
 });
 
 test("contents and metadata stay together while reading an RFP", async ({ page, isMobile }) => {
-  await open(page, messages);
+  await open(page, architecture);
   const sidebar = page.getByRole("complementary", { name: "RFP sidebar" });
   const metadata = page.getByRole("region", { name: "RFP metadata" });
   if (isMobile) {
@@ -145,9 +156,31 @@ test("contents and metadata stay together while reading an RFP", async ({ page, 
 });
 
 test("reference and legacy URLs redirect directly and preserve a section filter", async ({ request }) => {
-  for (const ref of ["thinkgraph-0001", "thinkgraph-0001-typed-messages"]) {
-    const res = await request.get("/rfps/" + ref + "?on=message-boundary", { maxRedirects: 0 });
+  for (const [ref, target] of [
+    ["thinkgraph-0001", architecture],
+    ["thinkgraph-0001-typed-messages", "/rfps/core-types-and-models"],
+    ["typed-messages", "/rfps/core-types-and-models"],
+    ["tg-0011", "/rfps/retrieval"],
+    ["checkpoints", checkpoints],
+    ["checkpointing-and-durable-state", checkpoints],
+    ["thinkgraph-0006-graph-runtime", runtime],
+  ]) {
+    const res = await request.get("/rfps/" + ref + "?on=q1", { maxRedirects: 0 });
     expect(res.status()).toBe(308);
-    expect(res.headers().location).toMatch(/\/rfps\/typed-messages\?on=message-boundary$/);
+    expect(new URL(res.headers().location, res.url()).href).toBe(new URL(target + "?on=q1", res.url()).href);
   }
+});
+
+test("the inference design sits between integrations and Go in both navigation paths", async ({ page }) => {
+  await open(page, "/rfps?page=2");
+  const rows = page.getByRole("region", { name: "RFP listing" }).getByRole("article");
+  await expect(rows.nth(8)).toContainText("TG-0019");
+  await expect(rows.last()).toContainText("IE-0001");
+  await rows.last().getByRole("link").click();
+  const adjacent = page.getByRole("navigation", { name: "Adjacent RFPs" });
+  await expect(adjacent.getByRole("link", { name: /Previous/ })).toHaveAttribute("href", "/rfps/integrations");
+  await expect(adjacent.getByRole("link", { name: /Next/ })).toHaveAttribute("href", "/rfps/spec-and-go");
+  await expect(page.locator("blockquote.rfp-callout")).toContainText("Guarantee.");
+  await expect(page.locator("#q1 a")).toHaveAttribute("href", "?on=q1#conversation");
+  await expectFitsViewport(page);
 });

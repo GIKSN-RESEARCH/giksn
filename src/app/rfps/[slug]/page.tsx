@@ -17,6 +17,7 @@ import { RfpToc } from "@/components/rfps/RfpToc";
 import { RfpNotice } from "@/components/rfps/RfpNotice";
 import { RfpRail } from "@/components/rfps/RfpRail";
 import { HowToRespond, Proposals } from "@/components/rfps/RfpProposals";
+import { postRfpReply } from "./actions";
 
 // Public reads must honor the current revision and visibility after an editor saves.
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 function Neighbours({ previous, next }: { previous?: Rfp; next?: Rfp }) {
   if (!previous && !next) return null;
-  return <nav aria-label="RFPs in this project" className="mt-10 grid border border-rule sm:grid-cols-2">
+  return <nav aria-label="Adjacent RFPs" className="mt-10 grid border border-rule sm:grid-cols-2">
     <div className="min-w-0 border-b border-rule sm:border-r sm:border-b-0">
       {previous && <Link className="block min-h-11 p-4 hover:bg-tint" href={"/rfps/" + previous.slug}>
         <span className="kicker block !text-ink-soft">← Previous · {previous.id}</span>
@@ -105,7 +106,7 @@ export default async function RfpPage({ params, searchParams }: Props) {
               {author.name && <span className="ml-2 normal-case">{author.x
                 ? <a href={"https://x.com/" + author.x} className="link-underline">@{author.handle}</a>
                 : "@" + author.handle}</span>}</span>}
-            {rfp.created && <span>Opened <time dateTime={rfp.created}>{formatDate(rfp.created)}</time></span>}
+            {rfp.created && <span>Created <time dateTime={rfp.created}>{formatDate(rfp.created)}</time></span>}
             {rfp.updated && <span>Updated <time dateTime={rfp.updated}>{formatDate(rfp.updated)}</time></span>}
           </div>
           <RfpNotice rfp={rfp} buildAnchor={build?.id} />
@@ -121,7 +122,7 @@ export default async function RfpPage({ params, searchParams }: Props) {
             <div className="mt-10 border-t border-rule pt-6 lg:hidden">{metadata}</div>
             <Proposals rfp={rfp} counts={counts} />
             <Neighbours previous={previous} next={next} />
-            <Conversation comments={comments} endpoint={`/api/rfps/${rfp.slug}/comments`} anchors={[...parsed.anchors, ...proposalReplyAnchors(rfp.proposals)]} />
+            <Conversation comments={comments} endpoint={postRfpReply.bind(null, rfp.slug)} anchors={[...parsed.anchors, ...proposalReplyAnchors(rfp.proposals)]} />
           </div>
         </div>
       </article>
