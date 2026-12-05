@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { InlinePreview, PreviewTabs } from "@/components/BodyPreview";
 import type { ReplyAnchor } from "@/lib/rfps/body";
 
+export type CommentEndpoint = string | ((input: unknown) => Promise<string | null>);
+
 type Props = {
-  endpoint: string;
+  endpoint: CommentEndpoint;
   parentId?: string;
   onPosted?: () => void;
   compact?: boolean;
@@ -33,32 +35,39 @@ export function CommentForm({ endpoint, parentId, onPosted, compact, anchors, in
     setPosting(true);
 
     try {
-      const res = await fetch(
-        endpoint,
-        {
+      const input = {
+        author: author.trim(),
+        handle: handle.trim().replace(/^@/, ""),
+        body: body.trim(),
+        parentId,
+        anchor,
+      };
+      if (typeof endpoint === "function") {
+        const failure = await endpoint(input);
+        if (failure) {
+          setError(failure);
+          setPosting(false);
+          return;
+        }
+      } else {
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            author: author.trim(),
-            handle: handle.trim().replace(/^@/, ""),
-            body: body.trim(),
-            parentId,
-            anchor,
-          }),
+          body: JSON.stringify(input),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          setError(data.error ?? "Failed to post.");
+          setPosting(false);
+          return;
         }
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error ?? "Failed to post.");
-        setPosting(false);
-        return;
+        startTransition(() => router.refresh());
       }
       setAuthor("");
       setHandle("");
       setBody("");
       setPosting(false);
       onPosted?.();
-      startTransition(() => router.refresh());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error.");
       setPosting(false);

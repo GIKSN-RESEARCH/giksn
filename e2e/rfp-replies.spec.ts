@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 
-test("post a section reply and follow a direct question filter", async ({ page, request, baseURL }) => {
+test("post a section reply and follow a direct question filter", async ({ page, baseURL }) => {
   const database = process.env.RFP_E2E_DATABASE_URL;
   test.skip(!database, "Provide an isolated local preview database for reply creation.");
   const url = new URL(database!);
@@ -30,18 +30,20 @@ test("post a section reply and follow a direct question filter", async ({ page, 
     await composer.getByLabel("Your name").fill("Preview reader");
     await composer.getByLabel("Handle").fill("reader");
     await composer.getByRole("textbox", { name: "Reply", exact: true }).fill("Check both inputs.");
-    const response = page.waitForResponse(res => res.request().method() === "POST" && res.url().endsWith(path + "/comments"));
     await composer.getByRole("button", { name: /Post reply/ }).click();
-    const posted = await response;
-    expect(posted.status()).toBe(201);
-    const { comment } = await posted.json();
     await expect(conversation.getByRole("link", { name: "on 03 · Open questions" })).toBeVisible();
     await expect(page.locator("#open-questions").getByRole("link", { name: "1 reply" })).toBeVisible();
-    const child = await request.post("/api" + path + "/comments", {
-      data: { author: "Another reader", handle: "second", body: "Use an empty input.", anchor: "q1", parentId: comment.id },
-    });
-    expect(child.status()).toBe(201);
-    await page.reload();
+    const unsent = conversation.getByRole("textbox", { name: "Reply", exact: true });
+    await unsent.fill("Keep this draft while replying elsewhere.");
+    await conversation.getByRole("button", { name: "Reply", exact: true }).click();
+    const child = conversation.locator("li form");
+    await child.getByLabel("Reply to section").selectOption("q1");
+    await child.getByLabel("Your name").fill("Another reader");
+    await child.getByLabel("Handle").fill("second");
+    await child.getByRole("textbox", { name: "Your reply", exact: true }).fill("Use an empty input.");
+    await child.getByRole("button", { name: /Post reply/ }).click();
+    await expect(conversation.getByText("Use an empty input.", { exact: true })).toBeVisible();
+    await expect(unsent).toHaveValue("Keep this draft while replying elsewhere.");
     await page.locator("#q1").getByRole("link", { name: /1 reply/ }).click();
     await expect(page).toHaveURL(/\?on=q1#conversation$/);
     await expect(conversation.getByText("Use an empty input.", { exact: true })).toBeVisible();

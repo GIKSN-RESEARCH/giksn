@@ -134,6 +134,13 @@
       "when": 1796040000005,
       "tag": "0018_complete_rfp_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796428800000,
+      "tag": "0019_rfp_working_order",
+      "breakpoints": true
     }
   ]
 }

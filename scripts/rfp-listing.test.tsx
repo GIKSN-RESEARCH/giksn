@@ -16,7 +16,8 @@ test("listing window text reflects review status and inclusive date boundaries",
   assert.equal(windowText(rfp, today), "Comments open");
   assert.equal(windowText({ ...rfp, status: "Open for proposals" }, today), "Closes Dec 9");
   assert.equal(windowText({ ...rfp, status: "Open for proposals" }, "2026-12-10"), "Proposals closed Dec 9");
-  assert.equal(windowText({ ...rfp, status: "Open for proposals", opens: "2026-12-08" }, "2026-12-07"), "Opens Dec 8");
+  assert.equal(windowText({ ...rfp, status: "Open for proposals", opens: "2026-12-08" }, "2026-12-07"), "Opens Dec 8 · Closes Dec 9");
+  assert.equal(windowText({ ...rfp, status: "Open for proposals", opens: "2026-12-08", closes: null }, "2026-12-07"), "Opens Dec 8");
   assert.equal(windowText({ ...rfp, status: "Open for proposals", closes: null }, today), "Proposals open");
   assert.equal(windowText({ ...rfp, status: "Final comment" }, today), "Decision Dec 9");
   assert.equal(windowText({ ...rfp, status: "Final comment", closes: null }, today), null);

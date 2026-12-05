@@ -5,12 +5,12 @@ import { useState } from "react";
 import type { Comment } from "@/lib/papers";
 import { formatDate } from "@/lib/papers";
 import { renderInline } from "@/lib/inlineMarkdown";
-import { CommentForm } from "./CommentForm";
+import { CommentForm, type CommentEndpoint } from "./CommentForm";
 import type { ReplyAnchor } from "@/lib/rfps/body";
 
 type Props = {
   comments: Comment[];
-  endpoint: string;
+  endpoint: CommentEndpoint;
   anchors?: ReplyAnchor[];
   selectedAnchor?: string;
 };

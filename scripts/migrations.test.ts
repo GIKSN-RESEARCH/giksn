@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import test from "node:test";
 import { eq, sql, TransactionRollbackError } from "drizzle-orm";
@@ -12,6 +13,7 @@ import { admins, comments, news, papers, products, programs, rfpProposals, rfps 
 import { kindSchema, productStatusSchema } from "../src/lib/validators";
 import { kindLabel } from "../src/lib/papers";
 import { rfpAuthor } from "../src/lib/rfps/author";
+import { filterRfps } from "../src/lib/rfps/listing";
 import { addComment, getPaperBySlug, getRfpAnchorCounts, getRfpDiscussion, getRfpReplyCounts, InvalidReplyError } from "../src/db/queries";
 
 import { createRfp, getRfp, getRfps, listAdminRfps, listOffersForReview, reviewOffer, submitOffer, updateRfp } from "../src/db/rfps";
@@ -84,14 +86,79 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
         tx.rollback();
       }), TransactionRollbackError);
     });
+    await t.test("renumbering keeps reader contributions with their topics and preserves later edits", async () => {
+      const index = journal.entries.findIndex(entry => entry.tag === "0019_rfp_working_order");
+      assert.ok(index > 0);
+      await assert.rejects(db.transaction(async tx => {
+        for (const migration of migrations.slice(0, index)) {
+          for (const statement of migration.sql) await tx.execute(sql.raw(statement));
+        }
+        const [custom] = await tx.insert(rfps).values({
+          slug: "thinkgraph-9998-private", project: "thinkgraph", filename: "9998-private.md",
+          publicSlug: "private", listed: false, markdown: "# RFP 9998: Private work",
+        }).returning();
+        const old = "thinkgraph-0002-checkpoints";
+        const other = "thinkgraph-0007-checkpointing-and-durable-state";
+        const destination = "thinkgraph-0006-checkpointing";
+        const history = [{ date: "2026-12-01", message: "Reviewed" }];
+        await tx.update(rfps).set({ revision: 5, history }).where(eq(rfps.slug, old));
+        const [reply] = await tx.insert(comments).values({
+          rfpSlug: old, author: "Reader", handle: "reader", body: "Keep this.", anchor: "summary",
+        }).returning();
+        const [offer] = await tx.insert(rfpProposals).values({
+          rfpSlug: other, title: "Checkpoint storage", author: "Reader", availability: "Weekly",
+          scope: "Storage", approach: "Use SQLite", milestones: "First version", verification: "Tests",
+        }).returning();
+        const applyRelease = async () => {
+          for (const statement of migrations[index].sql) await tx.execute(sql.raw(statement));
+        };
+        await tx.execute(sql`SAVEPOINT occupied_url`);
+        await tx.update(rfps).set({ publicSlug: "framework-architecture" }).where(eq(rfps.slug, custom.slug));
+        await assert.rejects(applyRelease(), (error: unknown) =>
+          error instanceof Error && (error.cause as { code?: string })?.code === "23505");
+        await tx.execute(sql`ROLLBACK TO SAVEPOINT occupied_url`);
+        await applyRelease();
+        assert.deepEqual(await tx.select().from(comments), [{ ...reply, rfpSlug: destination }]);
+        assert.deepEqual(await tx.select().from(rfpProposals), [{ ...offer, rfpSlug: destination }]);
+        assert.deepEqual(await tx.select().from(rfps).where(eq(rfps.slug, custom.slug)), [custom]);
+        const [entry] = await tx.select().from(rfps).where(eq(rfps.slug, destination));
+        assert.equal(entry.revision, 6);
+        assert.deepEqual(entry.history, history);
+        const [edited] = await tx.update(rfps).set({ listed: false, markdown: entry.markdown + "\nEditor update." })
+          .where(eq(rfps.slug, destination)).returning();
+        await applyRelease();
+        assert.deepEqual(await tx.select().from(rfps).where(eq(rfps.slug, destination)), [edited]);
+        tx.rollback();
+      }), TransactionRollbackError);
+    });
     await migrate();
 
     await t.test("fresh deployment publishes the complete editorial catalogue without reader fixtures", async () => {
       const catalogue = await getRfps();
-      const references = ["IE-0001", ...Array.from({ length: 20 }, (_, i) => "TG-" + String(i + 1).padStart(4, "0"))];
-      assert.deepEqual(catalogue.map(r => r.id), references);
+      const references = Array.from({ length: 20 }, (_, i) => "TG-" + String(i + 1).padStart(4, "0"));
+      references.splice(19, 0, "IE-0001");
+      const ordered = ["1", "2", "3"].flatMap(page => filterRfps(catalogue, { page }).rows);
+      assert.deepEqual(ordered.map(r => r.id), references);
+      for (const [i, entry] of ordered.entries()) {
+        assert.equal(entry.status, "Open for proposals");
+        assert.equal(entry.starter, false);
+        assert.equal(entry.opens, "2026-12-07");
+        assert.equal(entry.closes, new Date(Date.UTC(2026, 11, 21 + i * 14)).toISOString().slice(0, 10));
+        assert.ok(entry.readMinutes > 1 && entry.summary, entry.id);
+        assert.doesNotMatch(entry.title + " " + entry.summary, /title pending|design is pending|reference is reserved/i);
+        for (const ref of entry.dependsOn) {
+          const dependency = ordered.slice(0, i).find(r => r.id === ref);
+          assert.ok(dependency?.unblocks.includes(entry.id), entry.id + " must follow " + ref);
+        }
+      }
+      const rows = await listAdminRfps();
+      assert.equal(rows.length, 21);
+      for (const row of rows) {
+        const file = "content/rfps/" + row.project + "/" + row.filename;
+        assert.equal(row.markdown, await readFile(file, "utf8"), "Migration must preserve " + file);
+      }
       const runtime = await getRfp("graph-runtime");
-      assert.equal(runtime?.id, "TG-0006");
+      assert.equal(runtime?.id, "TG-0005");
       assert.equal(runtime.author, "siddharthmanjul");
       assert.equal((await rfpAuthor(runtime.author))?.name, "Siddharth Manjul");
       assert.equal((await db.select().from(rfpProposals)).length, 0);
@@ -108,7 +175,7 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       number: 1,
       category: "AI",
       kind: "implementation",
-      slug: "thinkgraph-0001-typed-messages",
+      slug: "thinkgraph-0002-core-types-and-models",
       title: "Migration check",
       abstract: "Preserved across deployment builds.",
       author: "Test",
@@ -154,8 +221,8 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
     await t.test("RFP and paper conversations remain isolated and retain nested replies", async () => {
       const subject = { rfpSlug: paper.slug }; // deliberately shares a slug with a paper
       const input = { author: "Test", handle: "test", body: "Discuss the proposal." };
-      const root = await addComment(subject, { ...input, anchor: "message-boundary" });
-      const reply = await addComment({ rfpSlug: "typed-messages" }, { ...input, parentId: root.id, anchor: "respond" });
+      const root = await addComment(subject, { ...input, anchor: "proposed-design" });
+      const reply = await addComment({ rfpSlug: "core-types-and-models" }, { ...input, parentId: root.id, anchor: "respond" });
       assert.equal(reply.rfpSlug, root.rfpSlug, "Public and legacy URLs share one thread.");
       const other = { rfpSlug: "inference-0001-cpu-forward-pass" };
       await addComment(other, input);
@@ -169,9 +236,9 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       const unchanged = await getPaperBySlug(paper.category, paper.slug);
       assert.deepEqual(unchanged?.discussion.map(c => c.id), [paperReply.id]);
       assert.equal(unchanged?.updated, paper.updated.toISOString());
-      assert.deepEqual(await getRfpReplyCounts(), { "typed-messages": 2, "cpu-forward-pass": 1 });
-      assert.deepEqual(await getRfpAnchorCounts("typed-messages"), { "message-boundary": 1, respond: 1 });
-      assert.equal(discussion[0].anchor, "message-boundary");
+      assert.deepEqual(await getRfpReplyCounts(), { "core-types-and-models": 2, "cpu-forward-pass": 1 });
+      assert.deepEqual(await getRfpAnchorCounts("core-types-and-models"), { "proposed-design": 1, respond: 1 });
+      assert.equal(discussion[0].anchor, "proposed-design");
       assert.equal(discussion[0].replies?.[0].anchor, "respond");
       await assert.rejects(addComment(subject, { ...input, anchor: "absent-section" }), InvalidReplyError);
       await assert.rejects(addComment(subject, { ...input, anchor: "q999" }), InvalidReplyError);
@@ -197,20 +264,17 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
       );
     });
 
-    await t.test("the catalogue publishes starter drafts once and preserves editorial work and conversations", async () => {
+    await t.test("the catalogue preserves editorial work and conversations", async () => {
       const catalogue = await listAdminRfps();
-      const starters = catalogue.filter(r => r.starter);
-      assert.deepEqual(starters.map(r => r.id), ["IE-0001", "TG-0001", "TG-0002"]);
-      assert.ok(starters.every(r => r.listed && r.revision === 1 && r.markdown.includes("- Starter: yes")));
       assert.deepEqual((await getRfps()).map(r => r.slug), catalogue.map(r => r.slug));
 
-      const types = starters.find(r => r.id === "TG-0001")!;
-      const checkpoints = starters.find(r => r.id === "TG-0002")!;
-      await assert.rejects(updateRfp(types.slug, { listed: false, revision: 1 }), { status: 409 });
-      const circular = types.markdown.replace("- Status: Draft", "- Status: Draft\n- Depends on: RFP 0002");
-      await assert.rejects(updateRfp(types.slug, { markdown: circular, revision: 1 }), { status: 400 });
-      const absent = checkpoints.markdown.replace("RFP 0001", "RFP 9999");
-      await assert.rejects(updateRfp(checkpoints.slug, { markdown: absent, revision: 1 }), { status: 400 });
+      const architecture = catalogue.find(r => r.id === "TG-0001")!;
+      const types = catalogue.find(r => r.id === "TG-0002")!;
+      await assert.rejects(updateRfp(types.slug, { listed: false, revision: types.revision }), { status: 409 });
+      const circular = architecture.markdown.replace("- Depends on:", "- Depends on: RFP 0002");
+      await assert.rejects(updateRfp(architecture.slug, { markdown: circular, revision: architecture.revision }), { status: 400 });
+      const absent = types.markdown.replace("RFP 0001", "RFP 9999");
+      await assert.rejects(updateRfp(types.slug, { markdown: absent, revision: types.revision }), { status: 400 });
 
       const input = {
         project: "thinkgraph" as const, filename: "9003-editor-example.md", listed: false,
@@ -251,12 +315,12 @@ test("migrations and the Rust stack seed preserve existing content on rerun", as
 
     await t.test("published URLs, build proposal windows and editorial decisions survive revisions", async () => {
       const original = await getRfp("thinkgraph-0001");
-      assert.equal(original?.slug, "typed-messages");
+      assert.equal(original?.slug, "framework-architecture");
       assert.equal((await getRfp(original!.storageSlug))?.slug, original?.slug);
-      assert.deepEqual(original?.unblocks.toSorted(), ["TG-0002", "TG-0006"]);
+      assert.deepEqual(original?.unblocks, ["TG-0002"]);
       const markdown = "# RFP 0020: Message types\n- Status: Open for proposals\n\n## Overview\n\nBuild a schema.";
-      const record = await createRfp({ project: "inference", filename: "0020-typed-messages.md", markdown, listed: true });
-      assert.equal(record.slug, "inference-typed-messages");
+      const record = await createRfp({ project: "inference", filename: "0020-framework-architecture.md", markdown, listed: true });
+      assert.equal(record.slug, "inference-framework-architecture");
       const offer = { title: "A small implementation", author: "Reader", scope: "Types", availability: "Weekly",
         approach: "Use an enum", milestones: "Types then tests", verification: "Type checks" };
       const { id } = await submitOffer(record.slug, offer);

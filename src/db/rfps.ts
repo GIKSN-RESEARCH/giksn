@@ -1,6 +1,7 @@
 import { and, count, desc, eq, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { parseRfp, rfpSlug } from "../lib/rfps/parse";
+import { legacyRfpKeys } from "../lib/rfps/legacy";
 import { proposalWindowState, RFP_PROJECTS, type ProposalState, type RfpProposal, type Rfp, type RfpProject } from "../lib/rfps/types";
 import { db } from "./index";
 import { rfps, rfpProposals } from "./schema";
@@ -132,7 +133,8 @@ export async function createRfp(input: CreateRfpInput): Promise<AdminRfp> {
       throw new RfpWriteError("Reference " + entry.id + " is already in use.", 409);
     }
     const project = RFP_PROJECTS.find(item => item.project === input.project)!;
-    entry.slug = rfpSlug(project, input.filename, new Set(all.map(item => item.slug)));
+    const occupied = new Set([...all.map(item => item.slug), ...legacyRfpKeys.keys()]);
+    entry.slug = rfpSlug(project, input.filename, occupied);
     validateCatalogue([...all, entry]);
     const date = new Date().toISOString().slice(0, 10);
     entry.history = input.listed ? [{ date, message: "Published the RFP" }] : [];

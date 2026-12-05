@@ -63,8 +63,9 @@ function rewriteBody(body: string, project: RfpProject): string {
       return line;
     }
     if (fence) return line;
+    // A resource title can itself contain brackets, as in Rust's #[tool].
     return line.replace(
-      /(`+).*?\1|(!?\[[^\]\n]*\]\()([^\s)]+)((?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\))/g,
+      /(`+).*?\1|(!?\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\()([^\s)]+)((?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\))/g,
       (original, code, start, url, end) =>
         code ? original : start + localTarget(url, start.startsWith("!"), project) + end,
     );

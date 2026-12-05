@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-
 async function loadMermaid() {
   const { default: mermaid } = await import("mermaid");
   const palette = getComputedStyle(document.documentElement);
@@ -27,13 +26,29 @@ async function loadMermaid() {
       clusterBkg: paper,
       clusterBorder: ink,
     },
-    flowchart: { useMaxWidth: false },
+    flowchart: { useMaxWidth: false, inheritDir: true },
   });
   return mermaid;
 }
 
 let library: ReturnType<typeof loadMermaid> | undefined;
 let nextDiagramId = 1;
+const minimumScale = 13 / 16;
+
+async function renderDiagram(mermaid: Awaited<ReturnType<typeof loadMermaid>>, source: string) {
+  const { svg } = await mermaid.render(`rfp-diagram-${nextDiagramId++}`, source);
+  const image = new DOMParser().parseFromString(svg, "text/html").querySelector("svg");
+  if (!image) throw new Error("Missing diagram SVG");
+  const { width, height } = image.viewBox.baseVal;
+  if (width > 0 && height > 0) {
+    image.setAttribute("width", String(width));
+    image.setAttribute("height", String(height));
+    image.style.removeProperty("max-width");
+    // Keep labels readable when a wide diagram needs horizontal scrolling.
+    image.style.minWidth = `${width * minimumScale}px`;
+  }
+  return { svg: image.outerHTML, width };
+}
 
 export function DiagramFigure({ source, svg, number = 1 }: { source: string; svg?: string; number?: number }) {
   const [showSource, setShowSource] = useState(false);
@@ -65,39 +80,31 @@ export function MermaidBlock({ source, number }: { source: string; number?: numb
         const mermaid = await library;
         await document.fonts.ready;
         if (cancelled) return;
-        const { svg } = await mermaid.render(`rfp-diagram-${nextDiagramId++}`, source.replace(/^%%\s*caption:.*\n/i, ""));
-        if (cancelled) return;
-        // Some diagram types emit width="100%". Keep the intrinsic viewBox
-        // dimensions so narrow screens scroll instead of squeezing labels.
-        const image = new DOMParser().parseFromString(svg, "text/html").querySelector("svg");
-        if (!image) return;
-        const [, , width, height] = (image.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number);
-        if (width > 0 && height > 0) {
-          image.setAttribute("width", String(width));
-          image.setAttribute("height", String(height));
-          image.style.removeProperty("max-width");
+        const chart = source.replace(/^%%\s*caption:.*\n/i, "");
+        let diagram = await renderDiagram(mermaid, chart);
+        if (cancelled || !container.current) return;
+        // Try a vertical layout for long pipelines. The source toggle always
+        // shows the author's original direction and caption.
+        const available = container.current.clientWidth - 34; // Figure padding and border.
+        if (diagram.width * minimumScale > available && /^flowchart LR\b/.test(chart)) {
+          const vertical = await renderDiagram(mermaid, chart.replace(/^flowchart LR\b/, "flowchart TB"))
+            .catch(() => null);
+          if (vertical && vertical.width < diagram.width) diagram = vertical;
         }
-        setGraphic({ source, svg: image.outerHTML });
-      } catch {
-        // The server-rendered, copyable source remains readable on a render or network error.
+        if (!cancelled) setGraphic({ source, svg: diagram.svg });
+      } catch (error) {
+        if (!cancelled) console.warn("Could not draw the RFP diagram. Showing its source.", error);
       }
     }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        observer.disconnect();
-        void draw();
-      }
-    }, { rootMargin: "64px" });
-    if (container.current) observer.observe(container.current);
+    // Render below-the-fold figures during hydration so they are ready before
+    // readers scroll to them, print the page or capture the full document.
+    void draw();
     return () => {
       cancelled = true;
-      observer.disconnect();
     };
   }, [source]);
 
-  return (
-    <div ref={container}>
-      <DiagramFigure source={source} number={number} svg={graphic?.source === source ? graphic.svg : undefined} />
-    </div>
-  );
+  return <div ref={container}>
+    <DiagramFigure source={source} number={number} svg={graphic?.source === source ? graphic.svg : undefined} />
+  </div>;
 }
